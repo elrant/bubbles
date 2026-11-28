@@ -161,6 +161,7 @@ fun dragGhost(state: ContactDragState, modifier: Modifier = Modifier) {
         text(
             item.label,
             Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            color = BubblesTheme.colors.onPrimaryContainer,
             style = BubblesTheme.typography.bodyMedium,
         )
     }

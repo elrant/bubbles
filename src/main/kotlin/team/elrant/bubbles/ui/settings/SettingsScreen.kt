@@ -100,7 +100,7 @@ fun settingsScreen(bubbles: Bubbles, onBack: () -> Unit, onOpenEncryption: () ->
 private fun topBar(onBack: () -> Unit) {
     surface(color = BubblesTheme.colors.surfaceVariant) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            textButton(onClick = onBack) { text("← Back") }
+            textButton(onClick = onBack, label = "← Back")
             text("Settings", style = BubblesTheme.typography.titleMedium)
         }
     }
@@ -162,9 +162,11 @@ private fun accountSection(savedAddress: String?, signedInAs: String?, onForget:
     section("Account") {
         signedInAs?.let { text("Signed in as $it") }
         text("Remembered address: ${savedAddress ?: "none"}")
-        outlinedButton(onClick = onForget, enabled = savedAddress != null) {
-            text("Forget remembered address and password")
-        }
+        outlinedButton(
+            onClick = onForget,
+            enabled = savedAddress != null,
+            label = "Forget remembered address and password",
+        )
     }
 }
 
@@ -186,7 +188,7 @@ private fun privacySection(
         toggle("Ask before trusting a contact's new OMEMO device", settings.requireDeviceApproval) { on ->
             update { it.copy(requireDeviceApproval = on) }
         }
-        outlinedButton(onClick = onOpenEncryption, enabled = canManageKeys) { text("Manage OMEMO keys…") }
+        outlinedButton(onClick = onOpenEncryption, enabled = canManageKeys, label = "Manage OMEMO keys…")
         if (!canManageKeys) text("Sign in to manage keys.", style = BubblesTheme.typography.labelSmall)
     }
 }
@@ -238,7 +240,7 @@ private fun runGapField(current: Int, onCommit: (Int) -> Unit) {
                 if (minutes != current) onCommit(minutes)
             }
         },
-        label = { text("Start a new \"says:\" block after (minutes)") },
+        label = "Start a new \"says:\" block after (minutes)",
         singleLine = true,
     )
 }

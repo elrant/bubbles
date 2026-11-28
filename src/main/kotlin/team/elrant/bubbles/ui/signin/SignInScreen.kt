@@ -105,7 +105,7 @@ fun signInScreen(bubbles: Bubbles, onOpenSettings: () -> Unit, modifier: Modifie
                 Spacer(Modifier.height(12.dp))
                 text("Signing in…")
                 Spacer(Modifier.height(16.dp))
-                outlinedButton(onClick = { job?.cancel() }) { text("Cancel") }
+                outlinedButton(onClick = { job?.cancel() }, label = "Cancel")
             } else {
                 signInForm(
                     address = address, onAddress = { address = it },
@@ -116,7 +116,7 @@ fun signInScreen(bubbles: Bubbles, onOpenSettings: () -> Unit, modifier: Modifie
                     onSubmit = ::signIn,
                 )
                 Spacer(Modifier.height(8.dp))
-                textButton(onClick = onOpenSettings) { text("Settings") }
+                textButton(onClick = onOpenSettings, label = "Settings")
             }
         }
     }
@@ -124,9 +124,9 @@ fun signInScreen(bubbles: Bubbles, onOpenSettings: () -> Unit, modifier: Modifie
     error?.let { message ->
         alertDialog(
             onDismissRequest = { error = null },
-            title = { text("Bubbles - Sign-in error") },
-            text = { text(message) },
-            confirmButton = { textButton(onClick = { error = null }) { text("OK") } },
+            title = "Bubbles - Sign-in error",
+            message = message,
+            confirmButton = { textButton(onClick = { error = null }, label = "OK") },
         )
     }
 }
@@ -160,12 +160,12 @@ private fun signInForm(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         outlinedTextField(
             address, onAddress, Modifier.fillMaxWidth(),
-            label = { text("Address") }, placeholder = { text("name@example.org") }, singleLine = true,
+            label = "Address", placeholder = "name@example.org", singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = submit,
         )
         outlinedTextField(
             password, onPassword, Modifier.fillMaxWidth(),
-            label = { text("Password") }, singleLine = true,
+            label = "Password", singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = submit,
         )
@@ -187,6 +187,6 @@ private fun signInForm(
             checkbox(rememberPassword, onRememberPassword)
             text("Remember password in the system keyring")
         }
-        button(onClick = onSubmit, modifier = Modifier.align(Alignment.CenterHorizontally)) { text("Sign in") }
+        button(onClick = onSubmit, modifier = Modifier.align(Alignment.CenterHorizontally), label = "Sign in")
     }
 }

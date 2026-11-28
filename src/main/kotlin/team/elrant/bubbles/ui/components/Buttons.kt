@@ -6,11 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,8 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import team.elrant.bubbles.ui.theme.BubblesTheme
-import team.elrant.bubbles.ui.theme.LocalContentColor
-import team.elrant.bubbles.ui.theme.LocalTextStyle
 
 /** How much of the content and container colour remains when a control is disabled. */
 private const val DISABLED_CONTENT_ALPHA = 0.38f
@@ -33,9 +29,9 @@ private const val DISABLED_CONTAINER_ALPHA = 0.12f
  * @param contentColor the colour of the label.
  * @param borderColor the colour of a one-dp outline, or `null` for none.
  * @param padding space between the edge and the label.
+ * @param label the text on the button.
  * @param modifier applied to the pill.
  * @param enabled whether it reacts; disabled buttons are dimmed.
- * @param content the label.
  */
 @Composable
 private fun buttonBody(
@@ -44,9 +40,9 @@ private fun buttonBody(
     contentColor: Color,
     borderColor: Color?,
     padding: PaddingValues,
+    label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit,
 ) {
     val colors = BubblesTheme.colors
     val dimmed = colors.onSurface.copy(DISABLED_CONTAINER_ALPHA)
@@ -64,10 +60,7 @@ private fun buttonBody(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CompositionLocalProvider(
-            LocalContentColor provides ink,
-            LocalTextStyle provides BubblesTheme.typography.labelLarge,
-        ) { content() }
+        text(label, color = ink, style = BubblesTheme.typography.labelLarge)
     }
 }
 
@@ -81,56 +74,41 @@ private val NarrowPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
  * The main action: a button filled with the accent colour.
  *
  * @param onClick called when pressed.
+ * @param label the text on the button.
  * @param modifier applied to the button.
  * @param enabled whether it reacts.
- * @param content the label.
  */
 @Composable
-fun button(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit,
-) {
+fun button(onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = BubblesTheme.colors
-    buttonBody(onClick, colors.primary, colors.onPrimary, null, WidePadding, modifier, enabled, content)
+    buttonBody(onClick, colors.primary, colors.onPrimary, null, WidePadding, label, modifier, enabled)
 }
 
 /**
  * A secondary action: a button with an outline and no fill.
  *
  * @param onClick called when pressed.
+ * @param label the text on the button.
  * @param modifier applied to the button.
  * @param enabled whether it reacts.
- * @param content the label.
  */
 @Composable
-fun outlinedButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit,
-) {
+fun outlinedButton(onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = BubblesTheme.colors
-    buttonBody(onClick, Color.Transparent, colors.primary, colors.outline, WidePadding, modifier, enabled, content)
+    buttonBody(onClick, Color.Transparent, colors.primary, colors.outline, WidePadding, label, modifier, enabled)
 }
 
 /**
  * A low-emphasis action: only the label in the accent colour.
  *
  * @param onClick called when pressed.
+ * @param label the text on the button.
  * @param modifier applied to the button.
  * @param enabled whether it reacts.
- * @param content the label.
  */
 @Composable
-fun textButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit,
-) {
+fun textButton(onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
     buttonBody(
-        onClick, Color.Transparent, BubblesTheme.colors.primary, null, NarrowPadding, modifier, enabled, content,
+        onClick, Color.Transparent, BubblesTheme.colors.primary, null, NarrowPadding, label, modifier, enabled,
     )
 }

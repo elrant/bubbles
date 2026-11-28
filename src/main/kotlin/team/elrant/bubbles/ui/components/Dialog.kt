@@ -4,13 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -23,8 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import team.elrant.bubbles.ui.theme.BubblesTheme
-import team.elrant.bubbles.ui.theme.LocalContentColor
-import team.elrant.bubbles.ui.theme.LocalTextStyle
 
 /**
  * A modal box over the window with an optional title, a message and up to two buttons. Escape and a click outside
@@ -35,7 +31,8 @@ import team.elrant.bubbles.ui.theme.LocalTextStyle
  * @param modifier applied to the box.
  * @param dismissButton the other button, shown before [confirmButton].
  * @param title the heading.
- * @param text the message or a form.
+ * @param message a line or paragraph of text; shown above [content].
+ * @param content anything else, e.g. a form field.
  */
 @Composable
 fun alertDialog(
@@ -43,39 +40,22 @@ fun alertDialog(
     confirmButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     dismissButton: (@Composable () -> Unit)? = null,
-    title: (@Composable () -> Unit)? = null,
-    text: (@Composable () -> Unit)? = null,
+    title: String? = null,
+    message: String? = null,
+    content: (@Composable () -> Unit)? = null,
 ) {
-    val colors = BubblesTheme.colors
     Dialog(onDismissRequest = onDismissRequest) {
         surface(
             modifier
                 .widthIn(min = 280.dp, max = 560.dp)
                 .semantics { paneTitle = "Dialog" }
-                .onPreviewKeyEvent {
-                    val escape = it.key == Key.Escape
-                    if (escape && it.type == KeyEventType.KeyUp) onDismissRequest()
-                    escape
-                },
+                .dismissOnEscape(onDismissRequest),
             shape = BubblesTheme.shapes.extraLarge,
-            color = colors.surfaceContainerHigh,
+            color = BubblesTheme.colors.surfaceContainerHigh,
             shadowElevation = 6.dp,
         ) {
             Column(Modifier.padding(24.dp)) {
-                if (title != null) {
-                    CompositionLocalProvider(
-                        LocalTextStyle provides BubblesTheme.typography.titleLarge,
-                        LocalContentColor provides colors.onSurface,
-                    ) { title() }
-                    Spacer(Modifier.height(16.dp))
-                }
-                if (text != null) {
-                    CompositionLocalProvider(
-                        LocalTextStyle provides BubblesTheme.typography.bodyMedium,
-                        LocalContentColor provides colors.onSurfaceVariant,
-                    ) { Column(Modifier.fillMaxWidth().defaultMinSize(minHeight = 1.dp)) { text() } }
-                    Spacer(Modifier.height(24.dp))
-                }
+                dialogText(title, message, content)
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -86,5 +66,28 @@ fun alertDialog(
                 }
             }
         }
+    }
+}
+
+/** Calls [onDismiss] when Escape is released while anything inside has the focus. */
+private fun Modifier.dismissOnEscape(onDismiss: () -> Unit): Modifier = onPreviewKeyEvent {
+    val escape = it.key == Key.Escape
+    if (escape && it.type == KeyEventType.KeyUp) onDismiss()
+    escape
+}
+
+/** The part of a dialog above its buttons: [title], [message] and [content], with the spacing between them. */
+@Composable
+private fun dialogText(title: String?, message: String?, content: (@Composable () -> Unit)?) {
+    val colors = BubblesTheme.colors
+    val typography = BubblesTheme.typography
+    Column {
+        if (title != null) {
+            text(title, color = colors.onSurface, style = typography.titleLarge)
+            Spacer(Modifier.height(16.dp))
+        }
+        if (message != null) text(message, color = colors.onSurfaceVariant, style = typography.bodyMedium)
+        content?.invoke()
+        if (title != null || message != null || content != null) Spacer(Modifier.height(24.dp))
     }
 }

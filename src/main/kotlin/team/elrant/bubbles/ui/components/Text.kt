@@ -10,12 +10,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
-import team.elrant.bubbles.ui.theme.LocalContentColor
-import team.elrant.bubbles.ui.theme.LocalTextStyle
+import team.elrant.bubbles.ui.theme.BubblesTheme
 
 /**
- * Shows [text]. The colour is the first of [color], the [style]'s colour, and the surrounding content colour
- * (set by [surface] and the buttons); the style defaults to the surrounding one.
+ * Shows [text]. The colour is the first of [color], the [style]'s colour, and the theme's `onSurface`.
  *
  * @param text what to show.
  * @param modifier applied to the text.
@@ -39,9 +37,9 @@ fun text(
     textAlign: TextAlign = TextAlign.Unspecified,
     overflow: TextOverflow = TextOverflow.Clip,
     maxLines: Int = Int.MAX_VALUE,
-    style: TextStyle = LocalTextStyle.current,
+    style: TextStyle = BubblesTheme.typography.bodyLarge,
 ) {
-    val resolved = color.takeOrElse(style.color.takeOrElse(LocalContentColor.current))
+    val resolved = color.takeOrElse(style.color.takeOrElse(BubblesTheme.colors.onSurface))
     BasicText(
         text,
         modifier,

@@ -12,6 +12,7 @@ import team.elrant.bubbles.ui.conversation.conversationScreen
 import team.elrant.bubbles.ui.encryption.encryptionScreen
 import team.elrant.bubbles.ui.settings.settingsScreen
 import team.elrant.bubbles.ui.signin.signInScreen
+import team.elrant.bubbles.ui.theme.BubblesTheme
 import java.awt.Dimension
 import java.awt.Toolkit
 import java.awt.Window
@@ -31,6 +32,11 @@ private val CONVERSATION_WINDOW_MIN_SIZE = Dimension(480, 360)
  * Call on the Swing thread.
  */
 fun showBubbles(bubbles: Bubbles) {
+    val settings = { bubbles.preferences.settings }
+    BubblesTheme.install(
+        flavor = { settings().flavor },
+        accent = { settings().accent },
+    )
     val confirmExit = mutableStateOf(false)
     val showSettings = mutableStateOf(false)
     val showEncryption = mutableStateOf(false)
@@ -39,7 +45,6 @@ fun showBubbles(bubbles: Bubbles) {
         title = "Bubbles",
         size = MAIN_WINDOW_SIZE,
         minimumSize = MAIN_WINDOW_MIN_SIZE,
-        settings = { bubbles.preferences.settings },
         onCloseRequest = { confirmExit.value = true },
     ) {
         val user = bubbles.signedInAccount

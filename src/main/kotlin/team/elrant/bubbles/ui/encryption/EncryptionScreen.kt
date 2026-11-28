@@ -106,7 +106,7 @@ private fun accountEntry(bubbles: Bubbles, jid: BareJid, ownDeviceId: Int?, expa
 private fun topBar(onBack: () -> Unit) {
     surface(color = BubblesTheme.colors.surfaceVariant) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            textButton(onClick = onBack) { text("← Back") }
+            textButton(onClick = onBack, label = "← Back")
             text("Encryption keys", style = BubblesTheme.typography.titleMedium)
         }
     }
@@ -150,12 +150,16 @@ private fun identityRow(identity: OmemoIdentity, onDecide: (trusted: Boolean) ->
         fingerprintText(identity.fingerprint)
         qrToggle(identity)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            outlinedButton(onClick = { onDecide(true) }, enabled = identity.trust != OmemoIdentity.Trust.Trusted) {
-                text("Trust")
-            }
-            outlinedButton(onClick = { onDecide(false) }, enabled = identity.trust != OmemoIdentity.Trust.Untrusted) {
-                text("Don't trust")
-            }
+            outlinedButton(
+                onClick = { onDecide(true) },
+                enabled = identity.trust != OmemoIdentity.Trust.Trusted,
+                label = "Trust",
+            )
+            outlinedButton(
+                onClick = { onDecide(false) },
+                enabled = identity.trust != OmemoIdentity.Trust.Untrusted,
+                label = "Don't trust",
+            )
         }
     }
 }
@@ -165,7 +169,7 @@ private fun identityRow(identity: OmemoIdentity, onDecide: (trusted: Boolean) ->
 private fun qrToggle(identity: OmemoIdentity, modifier: Modifier = Modifier) {
     var shown by remember(identity.uri) { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        textButton(onClick = { shown = !shown }) { text(if (shown) "Hide QR code" else "Show QR code") }
+        textButton(onClick = { shown = !shown }, label = if (shown) "Hide QR code" else "Show QR code")
         if (shown) qrCode(identity.uri)
     }
 }

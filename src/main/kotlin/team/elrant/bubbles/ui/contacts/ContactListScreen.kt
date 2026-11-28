@@ -72,7 +72,7 @@ fun contactListScreen(
             outlinedTextField(
                 query, { query = it },
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                placeholder = { text("Search contacts…") }, singleLine = true,
+                placeholder = "Search contacts…", singleLine = true,
             )
             horizontalDivider()
             contactList(

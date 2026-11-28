@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -23,11 +22,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import team.elrant.bubbles.ui.theme.BubblesTheme
-import team.elrant.bubbles.ui.theme.LocalContentColor
-import team.elrant.bubbles.ui.theme.LocalTextStyle
-
-/** How much of its colour a disabled item keeps. */
-private const val DISABLED_ALPHA = 0.38f
 
 /**
  * Places a menu just below its anchor, or above it when there is no room, and keeps it inside the window.
@@ -78,33 +72,20 @@ fun dropdownMenu(
 }
 
 /**
- * One row of a [dropdownMenu].
+ * One row of a [dropdownMenu]. The text inside uses the default text colour and size.
  *
  * @param text the label.
  * @param onClick called when chosen.
  * @param modifier applied to the row.
- * @param enabled whether it reacts.
  */
 @Composable
-fun dropdownMenuItem(
-    text: @Composable () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val colors = BubblesTheme.colors
-    val ink = if (enabled) colors.onSurface else colors.onSurface.copy(DISABLED_ALPHA)
+fun dropdownMenuItem(text: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
-    ) {
-        CompositionLocalProvider(
-            LocalContentColor provides ink,
-            LocalTextStyle provides BubblesTheme.typography.bodyLarge,
-        ) { text() }
-    }
+    ) { text() }
 }

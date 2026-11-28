@@ -245,9 +245,13 @@ private fun banner(text: String, isError: Boolean) {
         Modifier.padding(top = 2.dp),
         shape = BubblesTheme.shapes.extraSmall,
         color = if (isError) colors.errorContainer else colors.surfaceVariant,
-        contentColor = if (isError) colors.onErrorContainer else colors.onSurfaceVariant,
     ) {
-        text(text, Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = BubblesTheme.typography.labelSmall)
+        text(
+            text,
+            Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+            color = if (isError) colors.onErrorContainer else colors.onSurfaceVariant,
+            style = BubblesTheme.typography.labelSmall,
+        )
     }
 }
 
@@ -271,7 +275,7 @@ private fun composeBox(draft: String, onDraftChange: (String) -> Unit, enterSend
             },
             minLines = 3, maxLines = 5,
         )
-        button(onClick = onSend) { text("Send") }
+        button(onClick = onSend, label = "Send")
     }
 }
 

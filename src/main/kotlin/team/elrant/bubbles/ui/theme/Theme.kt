@@ -1,13 +1,6 @@
 package team.elrant.bubbles.ui.theme
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import team.elrant.bubbles.model.Accent
 import team.elrant.bubbles.model.Flavor
 import team.elrant.bubbles.model.Status
@@ -147,46 +140,57 @@ private fun colors(flavor: Flavor, accent: Accent): BubblesColors {
 /** The swatch colour of [accent] in [flavor], for previews in the settings. */
 fun accentColor(flavor: Flavor, accent: Accent): Color = palette(flavor).accents.getValue(accent)
 
-/** The theme's colours; provided by [bubblesTheme]. */
-private val LocalColors = staticCompositionLocalOf<BubblesColors> { error("No bubblesTheme() above this composable") }
+/** The type scale; it does not vary with the flavor. */
+private val Typography = BubblesTypography()
 
-/** The theme's type scale; provided by [bubblesTheme]. */
-private val LocalTypography = staticCompositionLocalOf { BubblesTypography() }
+/** The shapes; they do not vary with the flavor. */
+private val Shapes = BubblesShapes()
 
-/** The theme's shapes; provided by [bubblesTheme]. */
-private val LocalShapes = staticCompositionLocalOf { BubblesShapes() }
-
-/** The colour that [text][team.elrant.bubbles.ui.components.text] and icons use unless told otherwise. */
-internal val LocalContentColor = compositionLocalOf { Color.Unspecified }
-
-/** The style that [text][team.elrant.bubbles.ui.components.text] uses unless told otherwise. */
-internal val LocalTextStyle = compositionLocalOf { TextStyle.Default }
-
-/** Entry point to the current theme's tokens. */
+/**
+ * Entry point to the current theme's tokens.
+ *
+ * The tokens are read from the settings that [install] was given, so reading one inside a composable makes it
+ * recompose when the user changes the flavor or accent. Nothing is provided through composition locals: the app
+ * has a single theme, and components pass explicit colours instead of inheriting them.
+ */
 object BubblesTheme {
+    private var flavor: () -> Flavor = { Flavor.Mocha }
+    private var accent: () -> Accent = { Accent.Mauve }
+    private var cachedFor: Pair<Flavor, Accent>? = null
+    private var cached: BubblesColors? = null
+
     /** The colours of the current theme. */
     val colors: BubblesColors
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalColors.current
+        get() {
+            val key = flavor() to accent()
+            if (key != cachedFor) {
+                cached = colors(key.first, key.second)
+                cachedFor = key
+            }
+            return checkNotNull(cached)
+        }
 
     /** The type scale of the current theme. */
-    val typography: BubblesTypography
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalTypography.current
+    val typography: BubblesTypography get() = Typography
 
     /** The shapes of the current theme. */
-    val shapes: BubblesShapes
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalShapes.current
+    val shapes: BubblesShapes get() = Shapes
+
+    /**
+     * Makes [flavor] and [accent] the source of the theme. Call once, before the first window is shown.
+     *
+     * @param flavor the current Catppuccin flavor; may read Compose state.
+     * @param accent the current accent colour; may read Compose state.
+     */
+    fun install(flavor: () -> Flavor, accent: () -> Accent) {
+        this.flavor = flavor
+        this.accent = accent
+        cachedFor = null
+    }
 }
 
 /** Presence colours used for status dots and display-picture frames, in the current theme's flavor. */
 val Status.color: Color
-    @Composable
-    @ReadOnlyComposable
     get() {
         val colors = BubblesTheme.colors
         return when (this) {
@@ -196,39 +200,3 @@ val Status.color: Color
             Status.Offline -> colors.offline
         }
     }
-
-/**
- * The app's theme: Catppuccin [flavor] with [accent] as the primary colour. Wrap every composition root in it.
- *
- * @param flavor the Catppuccin flavor.
- * @param accent the accent colour.
- * @param content what to show.
- */
-@Composable
-fun bubblesTheme(flavor: Flavor, accent: Accent, content: @Composable () -> Unit) {
-    val colors = remember(flavor, accent) { colors(flavor, accent) }
-    val typography = BubblesTypography()
-    CompositionLocalProvider(
-        LocalColors provides colors,
-        LocalTypography provides typography,
-        LocalContentColor provides colors.onSurface,
-        LocalTextStyle provides typography.bodyLarge,
-        content = content,
-    )
-}
-
-/** The default content colour on a background of [color]: the matching "on" colour, else the surrounding one. */
-@Composable
-@ReadOnlyComposable
-internal fun contentColorFor(color: Color): Color {
-    val c = BubblesTheme.colors
-    return when (color) {
-        c.primary -> c.onPrimary
-        c.primaryContainer -> c.onPrimaryContainer
-        c.error -> c.onError
-        c.errorContainer -> c.onErrorContainer
-        c.background -> c.onBackground
-        c.surface, c.surfaceVariant, c.surfaceContainer, c.surfaceContainerHigh -> c.onSurface
-        else -> LocalContentColor.current
-    }
-}

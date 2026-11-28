@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,8 +19,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import team.elrant.bubbles.ui.theme.BubblesTheme
-import team.elrant.bubbles.ui.theme.LocalContentColor
-import team.elrant.bubbles.ui.theme.LocalTextStyle
 
 /** The least height of a field, so a lone hint is centred and a shrunk label plus text fills it. */
 private val FIELD_HEIGHT = 56.dp
@@ -49,8 +46,8 @@ fun outlinedTextField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    label: (@Composable () -> Unit)? = null,
-    placeholder: (@Composable () -> Unit)? = null,
+    label: String? = null,
+    placeholder: String? = null,
     singleLine: Boolean = false,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
@@ -87,8 +84,8 @@ fun outlinedTextField(
 @Composable
 private fun fieldFrame(
     value: String,
-    label: (@Composable () -> Unit)?,
-    placeholder: (@Composable () -> Unit)?,
+    label: String?,
+    placeholder: String?,
     focused: Boolean,
     inner: @Composable () -> Unit,
 ) {
@@ -116,19 +113,14 @@ private fun fieldFrame(
 
 /** The small [label] above the text of a field that is focused or filled; accent-coloured while focused. */
 @Composable
-private fun shrunkLabel(label: @Composable () -> Unit, focused: Boolean) {
+private fun shrunkLabel(label: String, focused: Boolean) {
     val colors = BubblesTheme.colors
-    CompositionLocalProvider(
-        LocalTextStyle provides BubblesTheme.typography.bodySmall,
-        LocalContentColor provides if (focused) colors.primary else colors.onSurfaceVariant,
-    ) { label() }
+    val color = if (focused) colors.primary else colors.onSurfaceVariant
+    text(label, color = color, style = BubblesTheme.typography.bodySmall)
 }
 
 /** A [hint] (label or placeholder) in the text size and the secondary colour, shown while a field is empty. */
 @Composable
-private fun hintText(hint: @Composable () -> Unit) {
-    CompositionLocalProvider(
-        LocalTextStyle provides BubblesTheme.typography.bodyLarge,
-        LocalContentColor provides BubblesTheme.colors.onSurfaceVariant,
-    ) { hint() }
+private fun hintText(hint: String) {
+    text(hint, color = BubblesTheme.colors.onSurfaceVariant)
 }

@@ -37,8 +37,8 @@ fun textPromptDialog(
     alertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        title = { text(title) },
-        text = {
+        title = title,
+        content = {
             outlinedTextField(
                 text, { text = it },
                 Modifier.onPreviewKeyEvent {
@@ -46,10 +46,10 @@ fun textPromptDialog(
                     if (enter && valid && it.type == KeyEventType.KeyDown) onConfirm(text.trim())
                     enter
                 },
-                label = { text(label) }, singleLine = true,
+                label = label, singleLine = true,
             )
         },
-        confirmButton = { textButton(onClick = { onConfirm(text.trim()) }, enabled = valid) { text(confirmText) } },
-        dismissButton = { textButton(onClick = onDismiss) { text("Cancel") } },
+        confirmButton = { textButton(onClick = { onConfirm(text.trim()) }, enabled = valid, label = confirmText) },
+        dismissButton = { textButton(onClick = onDismiss, label = "Cancel") },
     )
 }

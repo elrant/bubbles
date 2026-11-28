@@ -7,9 +7,9 @@ import androidx.compose.runtime.Composable
 fun confirmExitDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     alertDialog(
         onDismissRequest = onDismiss,
-        title = { text("Bubbles") },
-        text = { text("Are you sure you want to close this window?") },
-        confirmButton = { textButton(onClick = onConfirm) { text("Yes") } },
-        dismissButton = { textButton(onClick = onDismiss) { text("No") } },
+        title = "Bubbles",
+        message = "Are you sure you want to close this window?",
+        confirmButton = { textButton(onClick = onConfirm, label = "Yes") },
+        dismissButton = { textButton(onClick = onDismiss, label = "No") },
     )
 }
