@@ -102,6 +102,47 @@ class ConnectedUserTest {
         assertFalse(connection.isConnected)
     }
 
+    /** When OMEMO is unavailable, plain sends and receives still carry the original stanza metadata. */
+    @Test
+    fun plainChatKeepsMetadata() {
+        val incoming = LinkedBlockingQueue<Triple<ConnectedUser, BareJid, ChatMessage>>()
+        val user = ConnectedUser("bub9-test-plain", "test-password", "localhost", onMessage = { source, from, message ->
+            incoming.add(Triple(source, from, message))
+        })
+        val server = InProcessXmppServer(contact)
+        lateinit var connection: InProcessXmppConnection
+        try {
+            user.connectionSetup = ConnectionSetup(
+                { configuration -> InProcessXmppConnection(configuration, server).also { connection = it } },
+                lockFor(user),
+                { throw IOException("OMEMO storage disabled for this plain chat test") },
+            )
+            user.initializeConnection()
+
+            val report = user.sendMessage(contact, "plain outgoing", encrypt = true)
+            val sent = assertNotNull(connection.sentMessages.poll(5, TimeUnit.SECONDS))
+            assertEquals(SendReport(SendResult.Plain, sent.stanzaId), report)
+            assertEquals(contact, sent.to)
+            assertEquals("plain outgoing", sent.body)
+            assertTrue(sent.isMarkable())
+
+            connection.receive(
+                "<message xmlns='jabber:client' from='$contact/phone' type='chat' id='plain-reply'>" +
+                    "<body>plain reply</body><markable xmlns='urn:xmpp:chat-markers:0'/></message>",
+            )
+            val (source, from, received) = assertNotNull(incoming.poll(5, TimeUnit.SECONDS))
+            assertSame(user, source)
+            assertEquals(contact, from)
+            assertEquals("plain reply", received.body)
+            assertEquals("plain-reply", received.id)
+            assertTrue(received.markable)
+            assertFalse(received.encrypted)
+            assertFalse(received.outgoing)
+        } finally {
+            user.disconnect()
+        }
+    }
+
     /** Sends to a real peer ratchet and delivers its encrypted reply through Smack's stanza listeners. */
     @Test
     fun omemoRoundTripKeepsMetadata() {
