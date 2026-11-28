@@ -27,6 +27,7 @@ import java.util.concurrent.LinkedBlockingQueue
 internal class InProcessXmppConnection(
     configuration: ConnectionConfiguration,
     private val server: InProcessXmppServer,
+    private val connectFailure: IOException? = null,
 ) : AbstractXMPPConnection(configuration) {
     /** Records which parts of the transport lifecycle the caller invoked. */
     val lifecycle = mutableListOf<String>()
@@ -37,6 +38,7 @@ internal class InProcessXmppConnection(
     /** Opens the dummy transport. */
     override fun connectInternal() {
         lifecycle.add("connect")
+        connectFailure?.let { throw it }
         connected = true
     }
 
