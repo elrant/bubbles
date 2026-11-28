@@ -103,9 +103,12 @@ logging = [
   "tinylog-slf4j"
 ]
 
-xmpp = [
+jid = [
   "jxmpp",
-  "jxmpp-jid",
+  "jxmpp-jid"
+]
+
+xmpp = [
   "mdns",
   "smack-xml",
   "smack-xmlstax",

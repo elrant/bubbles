@@ -47,9 +47,9 @@ private const val FINGERPRINT_BLOCK = 8
  */
 @Composable
 fun encryptionScreen(bubbles: Bubbles, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val own = produceState<OmemoIdentity?>(null, bubbles.user) { value = bubbles.omemoKeys.own() }.value
+    val own = produceState<OmemoIdentity?>(null, bubbles.signedInAccount) { value = bubbles.omemoKeys.own() }.value
     var expanded by remember { mutableStateOf<BareJid?>(null) }
-    val accounts = listOfNotNull(bubbles.user?.jid) + bubbles.contacts.map { it.jid }
+    val accounts = listOfNotNull(bubbles.signedInAccount?.jid) + bubbles.contacts.map { it.jid }
     Surface(modifier.fillMaxSize()) {
         Column {
             topBar(onBack)
@@ -89,7 +89,8 @@ private fun thisDevice(own: OmemoIdentity?) {
 /** The name of [jid], which toggles its device list (shown when [expanded]) when clicked. */
 @Composable
 private fun accountEntry(bubbles: Bubbles, jid: BareJid, ownDeviceId: Int?, expanded: Boolean, onToggle: () -> Unit) {
-    val name = if (jid == bubbles.user?.jid) "$jid (your other devices)" else bubbles.contact(jid).displayName
+    val ownJid = bubbles.signedInAccount?.jid
+    val name = if (jid == ownJid) "$jid (your other devices)" else bubbles.contact(jid).displayName
     Column {
         Text(
             name,
@@ -123,7 +124,7 @@ private fun deviceList(bubbles: Bubbles, jid: BareJid, ownDeviceId: Int?, modifi
         value = bubbles.omemoKeys.devicesOf(jid)
     }.value
     Column(modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val shown = identities?.filter { it.jid != bubbles.user?.jid || it.deviceId != ownDeviceId }
+        val shown = identities?.filter { it.jid != bubbles.signedInAccount?.jid || it.deviceId != ownDeviceId }
         when {
             identities == null -> Text("Looking up devices…", style = MaterialTheme.typography.labelMedium)
 

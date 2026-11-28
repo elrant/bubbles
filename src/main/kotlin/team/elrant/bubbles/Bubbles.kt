@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.Contact
 import team.elrant.bubbles.model.Settings
+import team.elrant.bubbles.model.SignedInAccount
 import team.elrant.bubbles.model.Status
 import team.elrant.bubbles.store.AccountStore
 import team.elrant.bubbles.store.SettingsStore
@@ -61,6 +62,9 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
     /** The signed-in account, or `null` while on the sign-in screen. */
     var user by mutableStateOf<ConnectedUser?>(null)
         private set
+
+    /** The signed-in account details used by the UI. */
+    val signedInAccount: SignedInAccount? get() = user?.account
 
     /** Latest roster snapshot of [user]; refreshed whenever the roster or a presence changes. */
     var contacts by mutableStateOf<List<Contact>>(emptyList())
@@ -395,7 +399,7 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
     private fun merge(contact: BareJid, messages: List<ChatMessage>) {
         val history = mutableHistory(contact)
         val known = history.mapNotNullTo(mutableSetOf()) { it.id }
-        val fresh = messages.filter { it.id == null || known.add(it.id) }
+        val fresh = messages.filter { it.id?.let(known::add) ?: true }
         if (fresh.isEmpty()) return
         history += fresh
         history.sortBy { it.time }

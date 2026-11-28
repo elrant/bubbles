@@ -42,7 +42,7 @@ fun showBubbles(bubbles: Bubbles) {
         settings = { bubbles.preferences.settings },
         onCloseRequest = { confirmExit.value = true },
     ) {
-        val user = bubbles.user
+        val user = bubbles.signedInAccount
         when {
             showEncryption.value -> encryptionScreen(bubbles, onBack = { showEncryption.value = false })
 
@@ -86,7 +86,7 @@ fun exitApplication(bubbles: Bubbles) {
 /** One window per [Bubbles.conversations] entry; closing a window closes its conversation. */
 @Composable
 private fun conversationWindows(bubbles: Bubbles) {
-    val user = bubbles.user ?: return
+    val user = bubbles.signedInAccount ?: return
     for (jid in bubbles.conversations) {
         key(jid) {
             val contact = bubbles.contact(jid)

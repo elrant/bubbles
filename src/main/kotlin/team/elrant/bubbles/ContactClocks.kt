@@ -5,10 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
-import org.jivesoftware.smack.SmackException
-import org.jivesoftware.smack.XMPPException
 import org.jxmpp.jid.BareJid
-import org.slf4j.LoggerFactory
 import team.elrant.bubbles.xmpp.ConnectedUser
 import java.time.ZoneOffset
 
@@ -27,21 +24,11 @@ class ContactClocks(private val scope: CoroutineScope, private val current: () -
     /** Asks [jid]'s most available device for its clock's UTC offset in the background. Failures are only logged. */
     fun request(connected: ConnectedUser, jid: BareJid) {
         scope.launch {
-            try {
-                val offset = runInterruptible(Dispatchers.IO) { connected.localOffset(jid) }
-                if (current() === connected && offset != null) offsets[jid] = offset
-            } catch (e: SmackException) {
-                logger.debug("{} doesn't tell their local time: {}", jid, e.message)
-            } catch (e: XMPPException) {
-                logger.debug("{} refused to tell their local time: {}", jid, e.message)
-            }
+            val offset = runInterruptible(Dispatchers.IO) { connected.localOffset(jid) }
+            if (current() === connected && offset != null) offsets[jid] = offset
         }
     }
 
     /** Forgets every offset, e.g. on sign-out. */
     fun clear() = offsets.clear()
-
-    private companion object {
-        val logger = LoggerFactory.getLogger(ContactClocks::class.java)
-    }
 }

@@ -22,11 +22,11 @@ dependencies {
   implementation(compose.material3)
   implementation(libs.bundles.serialization)
   implementation(libs.bundles.logging)
-  implementation(libs.bundles.xmpp)
-  implementation(libs.bundles.secrets)
+  implementation(project(":bubbles-xmpp"))
+  // Bubbles handles sign-in failures from Smack. The XMPP module supplies the runtime.
+  compileOnly(libs.smack.core) { isTransitive = false }
   implementation(libs.bundles.qr)
   implementation(libs.bundles.coroutines)
-  implementation(libs.bundles.storage)
 
   testImplementation(libs.bundles.testing)
 

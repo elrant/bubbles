@@ -1,6 +1,7 @@
 package team.elrant.bubbles.xmpp
 
 import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.jivesoftware.smack.AbstractXMPPConnection
 import org.jivesoftware.smack.ConnectionConfiguration
 import org.jivesoftware.smack.SmackException
 import org.jivesoftware.smack.XMPPException
@@ -37,10 +38,12 @@ import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.Contact
 import team.elrant.bubbles.model.OmemoIdentity
+import team.elrant.bubbles.model.SignedInAccount
 import team.elrant.bubbles.model.Status
 import team.elrant.bubbles.store.AccountDatabase
 import team.elrant.bubbles.store.AccountLock
 import team.elrant.bubbles.store.Database
+import team.elrant.bubbles.store.OmemoVault
 import java.io.IOException
 import java.net.InetAddress
 import java.security.Security
@@ -88,7 +91,8 @@ class ConnectedUser(
     private val onRosterChanged: (source: ConnectedUser) -> Unit = {},
     private val requireApproval: () -> Boolean = { false },
 ) {
-    private var connection: XMPPTCPConnection? = null
+    /** Active Smack transport, assigned before login so a failed attempt can also be closed. */
+    private var connection: AbstractXMPPConnection? = null
     private var chat: ChatManager? = null
     private var roster: Roster? = null
     private var vCards: VCardManager? = null
@@ -110,7 +114,11 @@ class ConnectedUser(
         onRead = { contact, id -> onRead(this, contact, id) },
     )
 
-    private val lock = AccountLock(address)
+    /** Transport and storage providers, replaceable before sign-in by in-process tests. */
+    internal var connectionSetup = ConnectionSetup(::XMPPTCPConnection, AccountLock(address), AccountDatabase::open)
+
+    /** The lock for the active sign-in, kept even if the transport fails to connect. */
+    private var lock: AccountLock? = null
 
     private val carbons = CarbonSync(
         onReceived = { from, message -> onMessage(this, from, message) },
@@ -128,6 +136,9 @@ class ConnectedUser(
     /** [address] as a JID. */
     val jid: BareJid get() = JidCreate.bareFrom(address)
 
+    /** Public account details, with a distinct instance for each sign-in. */
+    val account: SignedInAccount by lazy { SignedInAccount(username, jid) }
+
     /**
      * Connects, logs in, sets up the chat manager and populates the roster. Blocking.
      *
@@ -137,10 +148,12 @@ class ConnectedUser(
      * Throws if the connection or login fails.
      */
     fun initializeConnection() {
-        lock.acquire()
+        val setup = connectionSetup
+        setup.accountLock.acquire()
+        lock = setup.accountLock
         logger.info("logging in {}...", serviceName)
         val service = serviceName
-        val conn = XMPPTCPConnection(
+        val conn = setup.createConnection(
             XMPPTCPConnectionConfiguration.builder()
                 .setSecurityMode(ConnectionConfiguration.SecurityMode.required)
                 .setXmppDomain(JidCreate.domainBareFrom(service))
@@ -183,7 +196,7 @@ class ConnectedUser(
             reloadAndWait()
         }
         vCards = VCardManager.getInstanceFor(conn)
-        omemo = setUpOmemo(conn)
+        omemo = setUpOmemo(conn, setup)
         if (omemo == null) {
             omemoDatabase?.close()
             omemoDatabase = null
@@ -194,14 +207,14 @@ class ConnectedUser(
      * Starts OMEMO on [conn]: opens the key store, publishes our device and bundle, and routes decrypted messages to
      * `onMessage`. Returns `null` if that fails, in which case messages go out unencrypted; signing in still works.
      */
-    private fun setUpOmemo(conn: XMPPTCPConnection): OmemoManager? = try {
-        SignalOmemoService.acknowledgeLicense()
-        SignalOmemoService.setup()
-        val database = AccountDatabase.open(address)
+    private fun setUpOmemo(conn: AbstractXMPPConnection, setup: ConnectionSetup): OmemoManager? = try {
+        val database = setup.openDatabase(address)
         omemoDatabase = database
         // Older versions kept the keys in files. With an empty database OMEMO would create a new device, so if they
         // can't be moved over this throws and OMEMO stays off.
-        LegacyOmemo.migrate(address, database)
+        LegacyOmemo.migrate(address, database, setup.legacyVault ?: OmemoVault(address))
+        SignalOmemoService.acknowledgeLicense()
+        SignalOmemoService.setup()
         (SignalOmemoService.getInstance() as SignalOmemoService).omemoStoreBackend = SqlOmemoStore(database)
         OmemoManager.getInstanceFor(conn).also { manager ->
             val deviceTrust = DeviceTrust(database, requireApproval)
@@ -210,9 +223,9 @@ class ConnectedUser(
             manager.addOmemoMessageListener(object : OmemoMessageListener {
                 override fun onOmemoMessageReceived(stanza: Stanza, decrypted: OmemoMessage.Received) {
                     val body = decrypted.body ?: return
-                    val from = (stanza as? Message)?.from?.asBareJid() ?: return
+                    val message = stanza as? Message
+                    val from = message?.from?.asBareJid() ?: return
                     logger.info("Received encrypted message from {}", from)
-                    val markable = (stanza as? Message)?.isMarkable() == true
                     onMessage(
                         this@ConnectedUser, from,
                         ChatMessage(
@@ -220,7 +233,7 @@ class ConnectedUser(
                             outgoing = false,
                             encrypted = true,
                             id = stanza.stanzaId,
-                            markable = markable,
+                            markable = message.isMarkable(),
                         ),
                     )
                 }
@@ -374,13 +387,21 @@ class ConnectedUser(
 
     /**
      * The UTC offset of [contact]'s clock (XEP-0202), asked of their most available device; `null` if they are offline
-     * or before [initializeConnection]. Blocking. Throws if the device doesn't answer or doesn't support it.
+     * or the request fails. Blocking.
      */
     fun localOffset(contact: BareJid): ZoneOffset? {
         val conn = connection
         val presence = roster?.getPresence(contact)?.takeIf { it.isAvailable }
         if (conn == null || presence == null) return null
-        return EntityTimeManager.getInstanceFor(conn).getTime(presence.from)?.zonedDateTime?.offset
+        return try {
+            EntityTimeManager.getInstanceFor(conn).getTime(presence.from)?.zonedDateTime?.offset
+        } catch (e: SmackException) {
+            logger.debug("{} doesn't tell their local time: {}", contact, e.message)
+            null
+        } catch (e: XMPPException) {
+            logger.debug("{} refused to tell their local time: {}", contact, e.message)
+            null
+        }
     }
 
     /**
@@ -450,7 +471,8 @@ class ConnectedUser(
         connection?.disconnect()
         omemoDatabase?.close()
         omemoDatabase = null
-        lock.release()
+        lock?.release()
+        lock = null
     }
 
     companion object {
@@ -539,3 +561,18 @@ enum class SendResult {
  * @property id the stanza id it was sent under; `null` if it wasn't sent.
  */
 data class SendReport(val result: SendResult, val id: String? = null)
+
+/**
+ * The resources needed to sign in an account.
+ *
+ * @property createConnection builds the transport from the account's real connection settings.
+ * @property accountLock excludes other instances from using the same account.
+ * @property openDatabase opens the unlocked account database.
+ * @property legacyVault overrides the location of the legacy key store.
+ */
+internal class ConnectionSetup(
+    val createConnection: (XMPPTCPConnectionConfiguration) -> AbstractXMPPConnection,
+    val accountLock: AccountLock,
+    val openDatabase: (String) -> Database,
+    val legacyVault: OmemoVault? = null,
+)

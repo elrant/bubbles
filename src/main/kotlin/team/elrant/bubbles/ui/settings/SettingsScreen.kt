@@ -72,7 +72,7 @@ fun settingsScreen(bubbles: Bubbles, onBack: () -> Unit, onOpenEncryption: () ->
                 HorizontalDivider()
                 accountSection(
                     savedAddress = bubbles.preferences.savedAddress,
-                    signedInAs = bubbles.user?.address,
+                    signedInAs = bubbles.signedInAccount?.jid?.toString(),
                     onForget = {
                         scope.launch {
                             bubbles.preferences.savedAddress?.let { bubbles.credentials.forget(it) }
@@ -84,7 +84,7 @@ fun settingsScreen(bubbles: Bubbles, onBack: () -> Unit, onOpenEncryption: () ->
                 privacySection(
                     settings,
                     update,
-                    canManageKeys = bubbles.user != null,
+                    canManageKeys = bubbles.signedInAccount != null,
                     onOpenEncryption = onOpenEncryption,
                 )
                 notificationSection(settings, update)

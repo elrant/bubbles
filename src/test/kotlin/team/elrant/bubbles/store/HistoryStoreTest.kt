@@ -21,7 +21,19 @@ class HistoryStoreTest {
     @TempDir
     lateinit var directory: Path
 
-    private val secrets = FakeSecrets()
+    /** Keeps the history tests independent of the system keyring and the XMPP module's test sources. */
+    private val secrets = object : SecretStore {
+        /** The current key, which tests can remove or replace. */
+        var stored: ByteArray? = null
+
+        /** Returns the current key without opening the system keyring. */
+        override fun get(): ByteArray? = stored
+
+        /** Remembers the key generated for this test's database. */
+        override fun put(key: ByteArray) {
+            stored = key
+        }
+    }
     private val time = LocalDateTime.of(2026, 10, 31, 18, 0)
     private var legacyKey: ByteArray? = null
 

@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import team.elrant.bubbles.Bubbles
 import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.Contact
+import team.elrant.bubbles.model.SignedInAccount
 import team.elrant.bubbles.ui.components.Receipt
 import team.elrant.bubbles.ui.components.contextMenuBox
 import team.elrant.bubbles.ui.components.copyToClipboard
@@ -48,7 +49,6 @@ import team.elrant.bubbles.ui.components.displayPicture
 import team.elrant.bubbles.ui.components.menuItem
 import team.elrant.bubbles.ui.components.receiptIcon
 import team.elrant.bubbles.ui.components.statusDot
-import team.elrant.bubbles.xmpp.ConnectedUser
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -74,7 +74,7 @@ private fun LocalDateTime.stamp(time: DateTimeFormatter): String =
  * The send shortcut, message grouping and time format follow [Bubbles.settings].
  */
 @Composable
-fun conversationScreen(bubbles: Bubbles, user: ConnectedUser, contact: Contact, modifier: Modifier = Modifier) {
+fun conversationScreen(bubbles: Bubbles, user: SignedInAccount, contact: Contact, modifier: Modifier = Modifier) {
     val messages = bubbles.histories[contact.jid].orEmpty()
     val settings = bubbles.preferences.settings
     val time = if (settings.use24HourClock) TIME_24H else TIME_12H

@@ -44,6 +44,7 @@ import org.jxmpp.jid.BareJid
 import team.elrant.bubbles.Bubbles
 import team.elrant.bubbles.model.Contact
 import team.elrant.bubbles.model.ContactGroup
+import team.elrant.bubbles.model.SignedInAccount
 import team.elrant.bubbles.model.groupContacts
 import team.elrant.bubbles.ui.components.contextMenuBox
 import team.elrant.bubbles.ui.components.copyToClipboard
@@ -52,7 +53,6 @@ import team.elrant.bubbles.ui.components.menuItem
 import team.elrant.bubbles.ui.components.statusMenuItems
 import team.elrant.bubbles.ui.components.statusSelector
 import team.elrant.bubbles.ui.components.textPromptDialog
-import team.elrant.bubbles.xmpp.ConnectedUser
 
 /**
  * Main window once signed in: own profile header, contact search and the grouped contact list.
@@ -61,7 +61,7 @@ import team.elrant.bubbles.xmpp.ConnectedUser
 @Composable
 fun contactListScreen(
     bubbles: Bubbles,
-    user: ConnectedUser,
+    user: SignedInAccount,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -89,7 +89,7 @@ fun contactListScreen(
  * status menu plus "Edit personal message".
  */
 @Composable
-private fun selfHeader(bubbles: Bubbles, user: ConnectedUser, onOpenSettings: () -> Unit) {
+private fun selfHeader(bubbles: Bubbles, user: SignedInAccount, onOpenSettings: () -> Unit) {
     val editMessage = remember { FocusRequester() }
     contextMenuBox(
         menu = { close ->
