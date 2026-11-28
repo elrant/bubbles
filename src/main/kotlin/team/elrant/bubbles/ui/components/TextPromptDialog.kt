@@ -1,9 +1,5 @@
 package team.elrant.bubbles.ui.components
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +21,7 @@ import androidx.compose.ui.input.key.type
  * @param confirmText text of the OK button.
  * @param onConfirm called with the entered text.
  * @param onDismiss called on Cancel or when the dialog is dismissed.
+ * @param modifier applied to the dialog box.
  */
 @Composable
 fun textPromptDialog(
@@ -33,24 +30,26 @@ fun textPromptDialog(
     confirmText: String,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var text by remember { mutableStateOf("") }
     val valid = text.isNotBlank()
-    AlertDialog(
+    alertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
+        modifier = modifier,
+        title = title,
+        content = {
+            outlinedTextField(
                 text, { text = it },
                 Modifier.onPreviewKeyEvent {
                     val enter = it.key == Key.Enter
                     if (enter && valid && it.type == KeyEventType.KeyDown) onConfirm(text.trim())
                     enter
                 },
-                label = { Text(label) }, singleLine = true,
+                label = label, singleLine = true,
             )
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, enabled = valid) { Text(confirmText) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { textButton(onClick = { onConfirm(text.trim()) }, enabled = valid, label = confirmText) },
+        dismissButton = { textButton(onClick = onDismiss, label = "Cancel") },
     )
 }

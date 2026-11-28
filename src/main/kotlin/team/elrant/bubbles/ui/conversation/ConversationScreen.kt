@@ -12,13 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,12 +36,19 @@ import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.Contact
 import team.elrant.bubbles.model.SignedInAccount
 import team.elrant.bubbles.ui.components.Receipt
+import team.elrant.bubbles.ui.components.button
 import team.elrant.bubbles.ui.components.contextMenuBox
 import team.elrant.bubbles.ui.components.copyToClipboard
 import team.elrant.bubbles.ui.components.displayPicture
+import team.elrant.bubbles.ui.components.horizontalDivider
 import team.elrant.bubbles.ui.components.menuItem
+import team.elrant.bubbles.ui.components.outlinedTextField
 import team.elrant.bubbles.ui.components.receiptIcon
 import team.elrant.bubbles.ui.components.statusDot
+import team.elrant.bubbles.ui.components.surface
+import team.elrant.bubbles.ui.components.text
+import team.elrant.bubbles.ui.components.verticalDivider
+import team.elrant.bubbles.ui.theme.BubblesTheme
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -93,12 +93,12 @@ fun conversationScreen(bubbles: Bubbles, user: SignedInAccount, contact: Contact
         draft = ""
     }
 
-    Surface(modifier.fillMaxSize()) {
+    surface(modifier.fillMaxSize()) {
         Row {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 val localTime = bubbles.clocks.offset(contact.jid)?.let { "${now.atOffset(it).format(time)} (UTC$it)" }
                 contactHeader(contact, localTime)
-                HorizontalDivider()
+                horizontalDivider()
                 history(
                     messages,
                     selfName = user.username,
@@ -110,7 +110,7 @@ fun conversationScreen(bubbles: Bubbles, user: SignedInAccount, contact: Contact
                 composeBox(draft, { draft = it }, enterSends = settings.enterSends, onSend = ::send)
                 statusBar(messages, time)
             }
-            VerticalDivider()
+            verticalDivider()
             Column(
                 Modifier.width(128.dp).fillMaxHeight().padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -127,25 +127,25 @@ fun conversationScreen(bubbles: Bubbles, user: SignedInAccount, contact: Contact
 @Composable
 private fun contactHeader(contact: Contact, localTime: String?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(
+        text(
             contact.displayName,
-            style = MaterialTheme.typography.titleLarge,
+            style = BubblesTheme.typography.titleLarge,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             statusDot(contact.status, size = 8.dp)
             Spacer(Modifier.width(6.dp))
-            Text(
+            text(
                 listOfNotNull(contact.status.label, contact.personalMessage).joinToString(" - "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = BubblesTheme.typography.bodySmall,
+                color = BubblesTheme.colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
+        text(
             listOfNotNull("<${contact.jid}>", localTime?.let { "Their time: $it" }).joinToString("  -  "),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = BubblesTheme.typography.labelSmall,
+            color = BubblesTheme.colors.onSurfaceVariant,
         )
     }
 }
@@ -178,16 +178,16 @@ private fun history(
             Column {
                 if (startsRun) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        Text(
+                        text(
                             "$sender says:",
                             Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = BubblesTheme.typography.labelLarge,
+                            color = BubblesTheme.colors.onSurfaceVariant,
                         )
-                        Text(
+                        text(
                             message.time.stamp(time),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = BubblesTheme.typography.labelSmall,
+                            color = BubblesTheme.colors.onSurfaceVariant,
                         )
                     }
                 }
@@ -217,7 +217,7 @@ private fun history(
 private fun messageText(message: ChatMessage) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 2.dp)) {
         Row(verticalAlignment = Alignment.Top) {
-            Text(message.body, Modifier.weight(1f))
+            text(message.body, Modifier.weight(1f))
             if (message.outgoing) receiptIcon(message.receipt(), Modifier.padding(start = 6.dp, top = 4.dp))
         }
         val banner = when {
@@ -240,14 +240,18 @@ private fun ChatMessage.receipt(): Receipt = when {
 /** A small label with [text] under a message; red if [isError]. */
 @Composable
 private fun banner(text: String, isError: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
+    val colors = BubblesTheme.colors
+    surface(
         Modifier.padding(top = 2.dp),
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = BubblesTheme.shapes.extraSmall,
         color = if (isError) colors.errorContainer else colors.surfaceVariant,
-        contentColor = if (isError) colors.onErrorContainer else colors.onSurfaceVariant,
     ) {
-        Text(text, Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall)
+        text(
+            text,
+            Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+            color = if (isError) colors.onErrorContainer else colors.onSurfaceVariant,
+            style = BubblesTheme.typography.labelSmall,
+        )
     }
 }
 
@@ -262,7 +266,7 @@ private fun composeBox(draft: String, onDraftChange: (String) -> Unit, enterSend
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedTextField(
+        outlinedTextField(
             draft, onDraftChange,
             Modifier.weight(1f).onPreviewKeyEvent {
                 val send = it.key == Key.Enter && if (enterSends) !it.isShiftPressed else it.isCtrlPressed
@@ -271,7 +275,7 @@ private fun composeBox(draft: String, onDraftChange: (String) -> Unit, enterSend
             },
             minLines = 3, maxLines = 5,
         )
-        Button(onClick = onSend) { Text("Send") }
+        button(onClick = onSend, label = "Send")
     }
 }
 
@@ -279,10 +283,10 @@ private fun composeBox(draft: String, onDraftChange: (String) -> Unit, enterSend
 @Composable
 private fun statusBar(messages: List<ChatMessage>, time: DateTimeFormatter) {
     val last = messages.lastOrNull { !it.outgoing } ?: return
-    Text(
+    text(
         "Last message received at ${last.time.format(time)} on ${last.time.format(DATE)}.",
         Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = BubblesTheme.typography.labelSmall,
+        color = BubblesTheme.colors.onSurfaceVariant,
     )
 }

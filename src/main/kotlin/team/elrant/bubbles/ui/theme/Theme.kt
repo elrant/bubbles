@@ -1,12 +1,5 @@
 package team.elrant.bubbles.ui.theme
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import team.elrant.bubbles.model.Accent
 import team.elrant.bubbles.model.Flavor
@@ -108,70 +101,102 @@ private fun palette(flavor: Flavor): Palette = when (flavor) {
     Flavor.Mocha -> Mocha
 }
 
-/** The palette whose base colour is the [ColorScheme.surface] of [scheme]; Mocha if none matches. */
-private fun palette(scheme: ColorScheme): Palette =
-    Flavor.entries.map(::palette).firstOrNull { it.base == scheme.surface } ?: Mocha
+/** Material's baseline error container colours, which Catppuccin has no counterpart for. */
+private val DarkErrorContainer = Color(0xFF93000A)
+private val OnDarkErrorContainer = Color(0xFFFFDAD6)
+private val LightErrorContainer = Color(0xFFF9DEDC)
+private val OnLightErrorContainer = Color(0xFF410E0B)
 
 /** [flavor] with [accent] as the primary colour; text on accents uses the flavor's base or crust for contrast. */
-private fun colorScheme(flavor: Flavor, accent: Accent): ColorScheme {
+private fun colors(flavor: Flavor, accent: Accent): BubblesColors {
     val p = palette(flavor)
     val onAccent = if (flavor.dark) p.crust else p.base
-    val scheme = if (flavor.dark) darkColorScheme() else lightColorScheme()
-    return scheme.copy(
+    return BubblesColors(
         primary = p.accents.getValue(accent),
         onPrimary = onAccent,
         primaryContainer = p.surface1,
         onPrimaryContainer = p.text,
-        secondary = p.lavender,
-        onSecondary = onAccent,
-        tertiary = p.pink,
-        onTertiary = onAccent,
         background = p.mantle,
         onBackground = p.text,
         surface = p.base,
         onSurface = p.text,
         surfaceVariant = p.surface0,
         onSurfaceVariant = p.subtext0,
-        surfaceContainerLowest = p.crust,
-        surfaceContainerLow = p.mantle,
         surfaceContainer = p.surface0,
         surfaceContainerHigh = p.surface0,
-        surfaceContainerHighest = p.surface1,
         outline = p.overlay0,
         outlineVariant = p.surface1,
         error = p.red,
         onError = onAccent,
+        errorContainer = if (flavor.dark) DarkErrorContainer else LightErrorContainer,
+        onErrorContainer = if (flavor.dark) OnDarkErrorContainer else OnLightErrorContainer,
+        available = p.green,
+        busy = p.red,
+        away = p.yellow,
+        offline = p.overlay0,
     )
 }
 
 /** The swatch colour of [accent] in [flavor], for previews in the settings. */
 fun accentColor(flavor: Flavor, accent: Accent): Color = palette(flavor).accents.getValue(accent)
 
-/**
- * Presence colours used for status dots and display-picture frames, in the current theme's flavor.
- *
- * The palette is found from the theme's surface colour rather than a composition local, which the Compose
- * rules discourage.
- */
-val Status.color: Color
-    @Composable
-    @ReadOnlyComposable
-    get() {
-        val p = palette(MaterialTheme.colorScheme)
-        return when (this) {
-            Status.Available -> p.green
-            Status.Busy -> p.red
-            Status.Away -> p.yellow
-            Status.Offline -> p.overlay0
-        }
-    }
+/** The type scale; it does not vary with the flavor. */
+private val Typography = BubblesTypography()
+
+/** The shapes; they do not vary with the flavor. */
+private val Shapes = BubblesShapes()
 
 /**
- * The app's Material theme: Catppuccin [flavor] with [accent] as the primary colour. Wrap every composition
- * root in it.
+ * Entry point to the current theme's tokens.
+ *
+ * The tokens are read from the settings that [install] was given, so reading one inside a composable makes it
+ * recompose when the user changes the flavor or accent. Nothing is provided through composition locals: the app
+ * has a single theme, and components pass explicit colours instead of inheriting them.
  */
-@Composable
-fun bubblesTheme(flavor: Flavor, accent: Accent, content: @Composable () -> Unit) {
-    val scheme = remember(flavor, accent) { colorScheme(flavor, accent) }
-    MaterialTheme(colorScheme = scheme, content = content)
+object BubblesTheme {
+    private var flavor: () -> Flavor = { Flavor.Mocha }
+    private var accent: () -> Accent = { Accent.Mauve }
+    private var cachedFor: Pair<Flavor, Accent>? = null
+    private var cached: BubblesColors? = null
+
+    /** The colours of the current theme. */
+    val colors: BubblesColors
+        get() {
+            val key = flavor() to accent()
+            if (key != cachedFor) {
+                cached = colors(key.first, key.second)
+                cachedFor = key
+            }
+            return checkNotNull(cached)
+        }
+
+    /** The type scale of the current theme. */
+    val typography: BubblesTypography get() = Typography
+
+    /** The shapes of the current theme. */
+    val shapes: BubblesShapes get() = Shapes
+
+    /**
+     * Makes [flavor] and [accent] the source of the theme. Call once, before the first window is shown.
+     *
+     * @param flavor the current Catppuccin flavor; may read Compose state.
+     * @param accent the current accent colour; may read Compose state.
+     */
+    fun install(flavor: () -> Flavor, accent: () -> Accent) {
+        this.flavor = flavor
+        this.accent = accent
+        cachedFor = null
+    }
 }
+
+/** Presence colours used for status dots and display-picture frames, in the current theme's flavor. */
+val Status.color: Color
+    get() {
+        val colors = BubblesTheme.colors
+        return when (this) {
+            Status.Available -> colors.available
+            Status.Busy -> colors.busy
+            Status.Away -> colors.away
+            Status.Offline -> colors.offline
+        }
+    }

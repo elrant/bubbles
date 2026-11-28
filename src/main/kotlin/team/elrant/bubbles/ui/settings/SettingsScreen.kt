@@ -19,15 +19,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +36,15 @@ import team.elrant.bubbles.Bubbles
 import team.elrant.bubbles.model.Accent
 import team.elrant.bubbles.model.Flavor
 import team.elrant.bubbles.model.Settings
+import team.elrant.bubbles.ui.components.horizontalDivider
+import team.elrant.bubbles.ui.components.outlinedButton
+import team.elrant.bubbles.ui.components.outlinedTextField
+import team.elrant.bubbles.ui.components.radioButton
+import team.elrant.bubbles.ui.components.surface
+import team.elrant.bubbles.ui.components.switch
+import team.elrant.bubbles.ui.components.text
+import team.elrant.bubbles.ui.components.textButton
+import team.elrant.bubbles.ui.theme.BubblesTheme
 import team.elrant.bubbles.ui.theme.accentColor
 
 /**
@@ -61,7 +61,7 @@ fun settingsScreen(bubbles: Bubbles, onBack: () -> Unit, onOpenEncryption: () ->
     val settings = bubbles.preferences.settings
     val update = bubbles.preferences::update
     val scope = rememberCoroutineScope()
-    Surface(modifier.fillMaxSize()) {
+    surface(modifier.fillMaxSize()) {
         Column {
             topBar(onBack)
             Column(
@@ -69,7 +69,7 @@ fun settingsScreen(bubbles: Bubbles, onBack: () -> Unit, onOpenEncryption: () ->
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 appearanceSection(settings, update)
-                HorizontalDivider()
+                horizontalDivider()
                 accountSection(
                     savedAddress = bubbles.preferences.savedAddress,
                     signedInAs = bubbles.signedInAccount?.jid?.toString(),
@@ -80,7 +80,7 @@ fun settingsScreen(bubbles: Bubbles, onBack: () -> Unit, onOpenEncryption: () ->
                         }
                     },
                 )
-                HorizontalDivider()
+                horizontalDivider()
                 privacySection(
                     settings,
                     update,
@@ -88,7 +88,7 @@ fun settingsScreen(bubbles: Bubbles, onBack: () -> Unit, onOpenEncryption: () ->
                     onOpenEncryption = onOpenEncryption,
                 )
                 notificationSection(settings, update)
-                HorizontalDivider()
+                horizontalDivider()
                 chatSection(settings, update)
             }
         }
@@ -98,10 +98,10 @@ fun settingsScreen(bubbles: Bubbles, onBack: () -> Unit, onOpenEncryption: () ->
 /** "← Back" and the screen title. */
 @Composable
 private fun topBar(onBack: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+    surface(color = BubblesTheme.colors.surfaceVariant) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← Back") }
-            Text("Settings", style = MaterialTheme.typography.titleMedium)
+            textButton(onClick = onBack, label = "← Back")
+            text("Settings", style = BubblesTheme.typography.titleMedium)
         }
     }
 }
@@ -110,11 +110,11 @@ private fun topBar(onBack: () -> Unit) {
 @Composable
 private fun section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
+        text(
             title,
             Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            style = BubblesTheme.typography.titleSmall,
+            color = BubblesTheme.colors.primary,
         )
         content()
     }
@@ -124,11 +124,11 @@ private fun section(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun appearanceSection(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
     section("Appearance") {
-        Text("Flavor", style = MaterialTheme.typography.labelLarge)
+        text("Flavor", style = BubblesTheme.typography.labelLarge)
         for (flavor in Flavor.entries) {
             choice(flavor.label, selected = settings.flavor == flavor) { update { it.copy(flavor = flavor) } }
         }
-        Text("Accent: ${settings.accent.label}", style = MaterialTheme.typography.labelLarge)
+        text("Accent: ${settings.accent.label}", style = BubblesTheme.typography.labelLarge)
         accentSwatches(settings.flavor, settings.accent) { accent -> update { it.copy(accent = accent) } }
     }
 }
@@ -139,9 +139,9 @@ private fun accentSwatches(flavor: Flavor, selected: Accent, onSelect: (Accent) 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (accent in Accent.entries) {
             val outline = if (accent == selected) {
-                MaterialTheme.colorScheme.onSurface
+                BubblesTheme.colors.onSurface
             } else {
-                MaterialTheme.colorScheme.surface
+                BubblesTheme.colors.surface
             }
             Box(
                 Modifier
@@ -160,11 +160,13 @@ private fun accentSwatches(flavor: Flavor, selected: Accent, onSelect: (Accent) 
 @Composable
 private fun accountSection(savedAddress: String?, signedInAs: String?, onForget: () -> Unit) {
     section("Account") {
-        signedInAs?.let { Text("Signed in as $it") }
-        Text("Remembered address: ${savedAddress ?: "none"}")
-        OutlinedButton(onClick = onForget, enabled = savedAddress != null) {
-            Text("Forget remembered address and password")
-        }
+        signedInAs?.let { text("Signed in as $it") }
+        text("Remembered address: ${savedAddress ?: "none"}")
+        outlinedButton(
+            onClick = onForget,
+            enabled = savedAddress != null,
+            label = "Forget remembered address and password",
+        )
     }
 }
 
@@ -186,8 +188,8 @@ private fun privacySection(
         toggle("Ask before trusting a contact's new OMEMO device", settings.requireDeviceApproval) { on ->
             update { it.copy(requireDeviceApproval = on) }
         }
-        OutlinedButton(onClick = onOpenEncryption, enabled = canManageKeys) { Text("Manage OMEMO keys…") }
-        if (!canManageKeys) Text("Sign in to manage keys.", style = MaterialTheme.typography.labelSmall)
+        outlinedButton(onClick = onOpenEncryption, enabled = canManageKeys, label = "Manage OMEMO keys…")
+        if (!canManageKeys) text("Sign in to manage keys.", style = BubblesTheme.typography.labelSmall)
     }
 }
 
@@ -229,7 +231,7 @@ private fun chatSection(settings: Settings, update: ((Settings) -> Settings) -> 
 @Composable
 private fun runGapField(current: Int, onCommit: (Int) -> Unit) {
     var draft by remember(current) { mutableStateOf(current.toString()) }
-    OutlinedTextField(
+    outlinedTextField(
         draft, { text -> draft = text.filter(Char::isDigit) },
         Modifier.fillMaxWidth().onFocusChanged { focus ->
             if (!focus.isFocused) {
@@ -238,7 +240,7 @@ private fun runGapField(current: Int, onCommit: (Int) -> Unit) {
                 if (minutes != current) onCommit(minutes)
             }
         },
-        label = { Text("Start a new \"says:\" block after (minutes)") },
+        label = "Start a new \"says:\" block after (minutes)",
         singleLine = true,
     )
 }
@@ -250,9 +252,9 @@ private fun choice(text: String, selected: Boolean, onSelect: () -> Unit) {
         Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected, onClick = null)
+        radioButton(selected, onClick = null)
         Spacer(Modifier.width(8.dp))
-        Text(text)
+        text(text)
     }
 }
 
@@ -266,7 +268,7 @@ private fun toggle(text: String, checked: Boolean, onChange: (Boolean) -> Unit) 
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f))
-        Switch(checked, onCheckedChange = null)
+        text(text, Modifier.weight(1f))
+        switch(checked, onCheckedChange = null)
     }
 }

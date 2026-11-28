@@ -19,7 +19,6 @@ repositories {
 
 dependencies {
   implementation(compose.desktop.currentOs)
-  implementation(compose.material3)
   implementation(libs.bundles.serialization)
   implementation(libs.bundles.logging)
   implementation(project(":bubbles-xmpp"))

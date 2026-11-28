@@ -3,9 +3,6 @@ package team.elrant.bubbles.ui.contacts
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -22,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import team.elrant.bubbles.model.Contact
 import team.elrant.bubbles.model.ContactGroup
+import team.elrant.bubbles.ui.components.surface
+import team.elrant.bubbles.ui.components.text
+import team.elrant.bubbles.ui.theme.BubblesTheme
 
 /** Something the user is dragging in the contact list. */
 sealed interface DragItem {
@@ -152,16 +152,17 @@ fun Modifier.dragOverlay(state: ContactDragState): Modifier =
 @Composable
 fun dragGhost(state: ContactDragState, modifier: Modifier = Modifier) {
     val item = state.dragged ?: return
-    Surface(
+    surface(
         modifier.offset { (state.pointer - state.overlayOrigin + GHOST_OFFSET).round() },
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = BubblesTheme.shapes.small,
+        color = BubblesTheme.colors.primaryContainer,
         shadowElevation = 4.dp,
     ) {
-        Text(
+        text(
             item.label,
             Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
+            color = BubblesTheme.colors.onPrimaryContainer,
+            style = BubblesTheme.typography.bodyMedium,
         )
     }
 }

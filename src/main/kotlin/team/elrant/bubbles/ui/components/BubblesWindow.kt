@@ -10,7 +10,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.awt.ComposePanel
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.Settings
-import team.elrant.bubbles.ui.theme.bubblesTheme
 import java.awt.Dimension
 import java.awt.Taskbar
 import java.awt.Window
@@ -25,13 +24,11 @@ private val logger = LoggerFactory.getLogger("team.elrant.bubbles.ui.components.
  * Creates a (not yet visible) top-level window hosting Compose [content] in a [ComposePanel].
  *
  * Used instead of Compose's `Window` because only a [ComposePanel] can render through Swing
- * graphics, which is what JBR's native Wayland toolkit needs. Each panel is its own composition,
- * so the theme is applied here.
+ * graphics, which is what JBR's native Wayland toolkit needs.
  *
  * @param title window title.
  * @param size initial size, in pixels.
  * @param minimumSize smallest size the user can resize it to.
- * @param settings current settings, read during composition so theme changes apply live.
  * @param onCloseRequest called when the user tries to close the window; the window stays open
  *   unless the caller disposes it.
  * @param content the window's contents.
@@ -40,7 +37,6 @@ fun createWindow(
     title: String,
     size: Dimension,
     minimumSize: Dimension,
-    settings: () -> Settings,
     onCloseRequest: () -> Unit,
     content: @Composable () -> Unit,
 ): JFrame = JFrame(title).apply {
@@ -49,12 +45,7 @@ fun createWindow(
         override fun windowClosing(e: WindowEvent) = onCloseRequest()
     })
     contentPane.add(
-        ComposePanel().apply {
-            setContent {
-                val current = settings()
-                bubblesTheme(current.flavor, current.accent, content)
-            }
-        },
+        ComposePanel().apply { setContent(content) },
     )
     this.size = size
     this.minimumSize = minimumSize
@@ -70,7 +61,7 @@ fun createWindow(
  * @param title window title.
  * @param size initial size, in pixels.
  * @param minimumSize smallest size the user can resize it to.
- * @param settings current settings, for the theme and [attention].
+ * @param settings current settings, for [attention].
  * @param onCloseRequest called when the user tries to close the window.
  * @param attention whenever this changes after the window is created, the window is raised and/or
  *   flagged to the desktop, as [Settings.raiseOnMessage] and [Settings.requestAttention] say.
@@ -93,7 +84,7 @@ fun bubblesWindow(
     val currentOnCloseRequest by rememberUpdatedState(onCloseRequest)
     val currentSettings by rememberUpdatedState(settings)
     val frame = remember {
-        createWindow(title, size, minimumSize, { currentSettings }, { currentOnCloseRequest() }) { currentContent() }
+        createWindow(title, size, minimumSize, { currentOnCloseRequest() }) { currentContent() }
     }
     val initialAttention = remember { attention }
 

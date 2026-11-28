@@ -14,11 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -49,10 +44,15 @@ import team.elrant.bubbles.model.groupContacts
 import team.elrant.bubbles.ui.components.contextMenuBox
 import team.elrant.bubbles.ui.components.copyToClipboard
 import team.elrant.bubbles.ui.components.displayPicture
+import team.elrant.bubbles.ui.components.horizontalDivider
 import team.elrant.bubbles.ui.components.menuItem
+import team.elrant.bubbles.ui.components.outlinedTextField
 import team.elrant.bubbles.ui.components.statusMenuItems
 import team.elrant.bubbles.ui.components.statusSelector
+import team.elrant.bubbles.ui.components.surface
+import team.elrant.bubbles.ui.components.text
 import team.elrant.bubbles.ui.components.textPromptDialog
+import team.elrant.bubbles.ui.theme.BubblesTheme
 
 /**
  * Main window once signed in: own profile header, contact search and the grouped contact list.
@@ -66,15 +66,15 @@ fun contactListScreen(
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
-    Surface(modifier.fillMaxSize()) {
+    surface(modifier.fillMaxSize()) {
         Column {
             selfHeader(bubbles, user, onOpenSettings)
-            OutlinedTextField(
+            outlinedTextField(
                 query, { query = it },
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                placeholder = { Text("Search contacts…") }, singleLine = true,
+                placeholder = "Search contacts…", singleLine = true,
             )
-            HorizontalDivider()
+            horizontalDivider()
             contactList(
                 bubbles,
                 groupContacts(bubbles.contacts, query, bubbles.preferences.settings.groupOrder),
@@ -94,7 +94,7 @@ private fun selfHeader(bubbles: Bubbles, user: SignedInAccount, onOpenSettings: 
     contextMenuBox(
         menu = { close ->
             menuItem("Edit personal message", onClose = close, onClick = { editMessage.requestFocus() })
-            HorizontalDivider()
+            horizontalDivider()
             statusMenuItems(
                 onSelect = { bubbles.changePresence(status = it) },
                 onClose = close,
@@ -103,7 +103,7 @@ private fun selfHeader(bubbles: Bubbles, user: SignedInAccount, onOpenSettings: 
             )
         },
     ) {
-        Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+        surface(color = BubblesTheme.colors.surfaceVariant) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 displayPicture(user.username, bubbles.status, 64.dp, picture = bubbles.avatar(user.jid))
                 Spacer(Modifier.width(12.dp))
@@ -113,9 +113,9 @@ private fun selfHeader(bubbles: Bubbles, user: SignedInAccount, onOpenSettings: 
                         onOpenSettings = onOpenSettings,
                         onSignOut = bubbles::signOut,
                     ) {
-                        Text(
+                        text(
                             "${user.username} (${bubbles.status.label})",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = BubblesTheme.typography.titleMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -138,7 +138,7 @@ private fun selfHeader(bubbles: Bubbles, user: SignedInAccount, onOpenSettings: 
 private fun personalMessageField(current: String, onCommit: (String) -> Unit, modifier: Modifier = Modifier) {
     var draft by remember(current) { mutableStateOf(current) }
     val focus = LocalFocusManager.current
-    val style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val style = BubblesTheme.typography.bodySmall.copy(color = BubblesTheme.colors.onSurfaceVariant)
     BasicTextField(
         draft, { draft = it },
         modifier
@@ -151,11 +151,11 @@ private fun personalMessageField(current: String, onCommit: (String) -> Unit, mo
             },
         singleLine = true,
         textStyle = style,
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        cursorBrush = SolidColor(BubblesTheme.colors.primary),
         decorationBox = { field ->
             Box {
                 if (draft.isEmpty()) {
-                    Text("<Share a quick message>", style = style.copy(color = style.color.copy(alpha = 0.6f)))
+                    text("<Share a quick message>", style = style.copy(color = style.color.copy(alpha = 0.6f)))
                 }
                 field()
             }
@@ -178,7 +178,7 @@ private fun contactList(bubbles: Bubbles, groups: List<ContactGroup>, emptyText:
 
     if (groups.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            text(emptyText, color = BubblesTheme.colors.onSurfaceVariant)
         }
         return
     }
@@ -277,7 +277,7 @@ private fun contactEntry(
         menu = { close ->
             menuItem("Open conversation", onClose = close, onClick = { bubbles.openConversation(contact.jid) })
             menuItem("Copy address", onClose = close, onClick = { copyToClipboard(contact.jid.toString()) })
-            HorizontalDivider()
+            horizontalDivider()
             menuItem("New group…", onClose = close, onClick = onNewGroup)
         },
     ) {
@@ -351,16 +351,16 @@ private fun rosterGroupOrder(bubbles: Bubbles): List<String> {
 /** A group's heading with its member count; [highlighted] while something can be dropped on it. */
 @Composable
 private fun groupHeader(group: ContactGroup, collapsed: Boolean, highlighted: Boolean, modifier: Modifier = Modifier) {
-    Text(
+    text(
         "${if (collapsed) "▸" else "▾"} ${group.name} (${group.contacts.size})",
         modifier
             .fillMaxWidth()
             .background(
-                if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                if (highlighted) BubblesTheme.colors.primaryContainer else BubblesTheme.colors.surface,
             )
             .padding(horizontal = 12.dp, vertical = 6.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        style = BubblesTheme.typography.labelLarge,
+        color = BubblesTheme.colors.primary,
     )
 }
 
@@ -376,23 +376,23 @@ private fun contactRow(
     Row(
         modifier
             .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+            .background(if (selected) BubblesTheme.colors.surfaceVariant else BubblesTheme.colors.surface)
             .padding(start = 24.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         displayPicture(contact.displayName, contact.status, 32.dp, picture = picture)
         Spacer(Modifier.width(10.dp))
-        Text(
+        text(
             if (unread > 0) "${contact.displayName} ($unread)" else contact.displayName,
-            style = MaterialTheme.typography.bodyMedium,
+            style = BubblesTheme.typography.bodyMedium,
             fontWeight = if (unread > 0) FontWeight.Bold else null,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         contact.personalMessage?.let {
-            Text(
+            text(
                 " - $it",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = BubblesTheme.typography.bodySmall,
+                color = BubblesTheme.colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

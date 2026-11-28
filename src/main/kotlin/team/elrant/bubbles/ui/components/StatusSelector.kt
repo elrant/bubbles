@@ -8,10 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,9 +41,9 @@ fun statusSelector(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             content()
-            Text(" ▾")
+            text(" ▾")
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        dropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             statusMenuItems(
                 onSelect = onSelect,
                 onClose = { expanded = false },
@@ -59,7 +55,7 @@ fun statusSelector(
 }
 
 /**
- * The status menu's items, for use inside a [DropdownMenu] or [contextMenuBox]: one per selectable status,
+ * The status menu's items, for use inside a [dropdownMenu] or [contextMenuBox]: one per selectable status,
  * then "Settings…" and "Sign out" when given. Every item calls [onClose] before its action.
  */
 @Composable
@@ -73,12 +69,12 @@ internal fun statusMenuItems(
     // One Column so the items are a single emitter, whatever menu they're placed in.
     Column(modifier) {
         for (status in Status.selectable) {
-            DropdownMenuItem(
+            dropdownMenuItem(
                 text = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         statusDot(status)
                         Spacer(Modifier.width(8.dp))
-                        Text(status.label)
+                        text(status.label)
                     }
                 },
                 onClick = {
@@ -87,7 +83,7 @@ internal fun statusMenuItems(
                 },
             )
         }
-        if (onOpenSettings != null || onSignOut != null) HorizontalDivider()
+        if (onOpenSettings != null || onSignOut != null) horizontalDivider()
         if (onOpenSettings != null) menuItem("Settings…", onClose, onClick = onOpenSettings)
         if (onSignOut != null) menuItem("Sign out", onClose, onClick = onSignOut)
     }
@@ -96,8 +92,8 @@ internal fun statusMenuItems(
 /** A plain-text [DropdownMenuItem] that calls [onClose], then [onClick]. */
 @Composable
 fun menuItem(text: String, onClose: () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    DropdownMenuItem(
-        text = { Text(text) },
+    dropdownMenuItem(
+        text = { text(text) },
         onClick = {
             onClose()
             onClick()
