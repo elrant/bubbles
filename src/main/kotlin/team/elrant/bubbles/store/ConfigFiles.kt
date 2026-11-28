@@ -8,3 +8,6 @@ internal fun configFile(name: String): Path {
         ?: Path.of(System.getProperty("user.home"), ".config")
     return configHome.resolve("bubbles").resolve(name)
 }
+
+/** The directory holding each account's encrypted database and the key copies that go with it. */
+internal fun dataDirectory(): Path = configFile("data")

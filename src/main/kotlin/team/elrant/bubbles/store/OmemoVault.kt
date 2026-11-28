@@ -20,8 +20,10 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Keeps the OMEMO key material of one account encrypted on disk.
+ * Reads the OMEMO key material that older versions kept encrypted on disk, so that it can be moved into the database
+ * (see `LegacyOmemo`). It no longer holds the live keys.
  *
+ * How it worked:
  * Smack's key store works on plain files, so while the app runs they live in a private directory under
  * `$XDG_RUNTIME_DIR` (a tmpfs, so they never reach the disk), and [flush] seals them into one AES-256-GCM file,
  * `$XDG_CONFIG_HOME/bubbles/omemo/<account>.vault`. The AES key is random and kept only in the keyring. [close]
@@ -45,6 +47,19 @@ class OmemoVault(
 
     /** The directory the key store works in; valid after [open]. */
     val directory: Path get() = runtimeDirectory
+
+    /** Whether there is a vault, or plain key files of an older version, to read. */
+    fun hasLegacyData(): Boolean = Files.exists(vaultFile) || Files.isDirectory(legacyDirectory)
+
+    /**
+     * Renames the vault to `<name>.imported` once its contents live elsewhere (the database), so that it is not
+     * imported again. It can be deleted when the new store is seen to work.
+     */
+    fun setAside() {
+        if (Files.exists(vaultFile)) {
+            Files.move(vaultFile, vaultFile.resolveSibling("${vaultFile.fileName}.imported"))
+        }
+    }
 
     /**
      * Unseals the vault into [directory] (migrating a legacy store, or starting empty) and returns it. Blocking; may

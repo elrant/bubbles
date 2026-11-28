@@ -1,28 +1,25 @@
 package team.elrant.bubbles.xmpp
 
-import com.fasterxml.jackson.annotation.JsonProperty
 import org.jivesoftware.smackx.omemo.internal.OmemoDevice
 import org.jivesoftware.smackx.omemo.trust.OmemoFingerprint
 import org.jivesoftware.smackx.omemo.trust.OmemoTrustCallback
 import org.jivesoftware.smackx.omemo.trust.TrustState
 import org.slf4j.LoggerFactory
-import tools.jackson.core.JacksonException
-import tools.jackson.databind.json.JsonMapper
-import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
+import team.elrant.bubbles.store.Database
+import team.elrant.bubbles.store.DatabaseException
 
 /**
  * Remembers which OMEMO devices (by fingerprint) are trusted. A device with no decision yet is trusted on first use,
  * unless [requireApproval] says otherwise, in which case it stays [TrustState.undecided] until a user decides. A
  * device that later shows a different fingerprint is always [TrustState.undecided]. Nothing is encrypted to
- * undecided or untrusted devices. Decisions are kept in [file]; I/O errors are logged and the decisions then only
- * last for this session.
+ * undecided or untrusted devices. Decisions are kept in the account's [database]; errors are logged and the decisions
+ * then only last for this session.
  *
- * @param file JSON file holding the decisions.
+ * @param database where the decisions are kept, in the `omemo_trust` table.
  * @param requireApproval whether unknown devices need approval instead of being trusted on first use; read each time.
  */
-internal class DeviceTrust(private val file: Path, private val requireApproval: () -> Boolean) : OmemoTrustCallback {
+internal class DeviceTrust(private val database: Database, private val requireApproval: () -> Boolean) :
+    OmemoTrustCallback {
     /** Device (`jid:id`) to its pinned fingerprint and state. */
     private val entries: MutableMap<String, Pinned> = load()
 
@@ -67,45 +64,39 @@ internal class DeviceTrust(private val file: Path, private val requireApproval: 
     @Synchronized
     override fun setTrust(device: OmemoDevice, fingerprint: OmemoFingerprint, state: TrustState) {
         entries[key(device)] = Pinned(fingerprint.toString(), state.name)
-        save()
+        try {
+            database.update(
+                "INSERT INTO omemo_trust (device_jid, device_id, fingerprint, state) VALUES (?, ?, ?, ?) " +
+                    "ON CONFLICT (device_jid, device_id) DO UPDATE SET " +
+                    "fingerprint = excluded.fingerprint, state = excluded.state",
+                device.jid.toString(), device.deviceId, fingerprint.toString(), state.name,
+            )
+        } catch (e: DatabaseException) {
+            logger.warn("Could not save the trust decision for {}: {}", device, e.message)
+        }
     }
 
     private fun key(device: OmemoDevice) = "${device.jid}:${device.deviceId}"
 
-    /** The saved decisions, or none if there are no usable ones. */
+    /** The saved decisions, or none if they can't be read. */
     private fun load(): MutableMap<String, Pinned> = try {
-        if (Files.exists(file)) {
-            MAPPER.readValue(file.toFile(), Saved::class.java).entries.toMutableMap()
-        } else {
-            mutableMapOf()
-        }
-    } catch (e: JacksonException) {
-        logger.warn("Could not read {}: {}", file, e.message)
+        database.query("SELECT device_jid, device_id, fingerprint, state FROM omemo_trust") {
+            "${it.getString(COLUMN_JID)}:${it.getInt(COLUMN_DEVICE)}" to
+                Pinned(it.getString(COLUMN_FINGERPRINT), it.getString(COLUMN_STATE))
+        }.toMap().toMutableMap()
+    } catch (e: DatabaseException) {
+        logger.warn("Could not read the trust decisions: {}", e.message)
         mutableMapOf()
     }
 
-    private fun save() {
-        try {
-            Files.createDirectories(file.parent)
-            MAPPER.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), Saved(entries))
-        } catch (e: IOException) {
-            logger.warn("Could not write {}: {}", file, e.message)
-        } catch (e: JacksonException) {
-            logger.warn("Could not serialize the trust decisions to {}: {}", file, e.message)
-        }
-    }
-
-    /** On-disk format of [file]. */
-    private data class Saved(@param:JsonProperty("entries") val entries: Map<String, Pinned>)
-
     /** A device's pinned fingerprint and its [TrustState] by name. */
-    private data class Pinned(
-        @param:JsonProperty("fingerprint") val fingerprint: String,
-        @param:JsonProperty("state") val state: String,
-    )
+    private data class Pinned(val fingerprint: String, val state: String)
 
     companion object {
         private val logger = LoggerFactory.getLogger(DeviceTrust::class.java)
-        private val MAPPER = JsonMapper.builder().build()
+        private const val COLUMN_JID = 1
+        private const val COLUMN_DEVICE = 2
+        private const val COLUMN_FINGERPRINT = 3
+        private const val COLUMN_STATE = 4
     }
 }

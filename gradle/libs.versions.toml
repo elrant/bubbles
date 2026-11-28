@@ -18,11 +18,15 @@ signal = "2.8.1"
 dbus = "5.2.2"
 zxing = "3.5.4"
 
+# storage
+sqlite = "3.53.4.0"
+
 # kotlin / compose
 kotlin = "2.4.21"
 compose = "1.12.2"
 coroutines = "1.10.2"
 shadow = "9.6.1"
+junit = "6.0.3"
 
 # lint
 detekt        = "2.0.0-alpha.6"
@@ -61,6 +65,13 @@ dbus-unixsocket    = { group = "com.github.hypfvieh"     , name = "dbus-java-tra
 zxing-core    = { group = "com.google.zxing"        , name = "core"                 , version.ref = "zxing"  }
 signal        = { group = "org.whispersystems"      , name = "signal-protocol-java"  , version.ref = "signal" }
 bcprov        = { group = "org.bouncycastle"        , name = "bcprov-jdk18on"        , version.ref = "bcprov" }
+
+# storage
+sqlite-crypt = { group = "io.github.willena", name = "sqlite-jdbc", version.ref = "sqlite" }
+
+# test
+kotlin-test-junit5 = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit5", version.ref = "kotlin" }
+junit-launcher     = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit" }
 
 # lint
 detekt-ktlint        = { group = "dev.detekt"             , name = "detekt-rules-ktlint-wrapper", version.ref = "detekt" }
@@ -121,4 +132,13 @@ secrets = [
 
 coroutines = [
   "coroutines-swing"
+]
+
+storage = [
+  "sqlite-crypt"
+]
+
+testing = [
+  "kotlin-test-junit5",
+  "junit-launcher"
 ]

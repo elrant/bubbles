@@ -26,6 +26,9 @@ dependencies {
   implementation(libs.bundles.secrets)
   implementation(libs.bundles.qr)
   implementation(libs.bundles.coroutines)
+  implementation(libs.bundles.storage)
+
+  testImplementation(libs.bundles.testing)
 
   detektPlugins(libs.detekt.ktlint)
   detektPlugins(libs.compose.rules.detekt)
@@ -50,6 +53,10 @@ detekt {
   buildUponDefaultConfig = true
   allRules = true
   config.setFrom(file("config/detekt/detekt.yml"))
+}
+
+tasks.test {
+  useJUnitPlatform()
 }
 
 tasks.withType<AbstractArchiveTask> {

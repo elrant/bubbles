@@ -24,7 +24,6 @@ import org.jivesoftware.smackx.omemo.exceptions.CryptoFailedException
 import org.jivesoftware.smackx.omemo.exceptions.UndecidedOmemoIdentityException
 import org.jivesoftware.smackx.omemo.internal.OmemoDevice
 import org.jivesoftware.smackx.omemo.listener.OmemoMessageListener
-import org.jivesoftware.smackx.omemo.signal.SignalFileBasedOmemoStore
 import org.jivesoftware.smackx.omemo.signal.SignalOmemoService
 import org.jivesoftware.smackx.omemo.trust.OmemoFingerprint
 import org.jivesoftware.smackx.omemo.trust.TrustState
@@ -39,8 +38,9 @@ import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.Contact
 import team.elrant.bubbles.model.OmemoIdentity
 import team.elrant.bubbles.model.Status
+import team.elrant.bubbles.store.AccountDatabase
 import team.elrant.bubbles.store.AccountLock
-import team.elrant.bubbles.store.OmemoVault
+import team.elrant.bubbles.store.Database
 import java.io.IOException
 import java.net.InetAddress
 import java.security.Security
@@ -94,7 +94,7 @@ class ConnectedUser(
     private var vCards: VCardManager? = null
     private var omemo: OmemoManager? = null
     private var trust: DeviceTrust? = null
-    private var vault: OmemoVault? = null
+    private var omemoDatabase: Database? = null
 
     /**
      * When this connection was about to log in. History pulled from the archive stops here: everything later reached
@@ -185,8 +185,8 @@ class ConnectedUser(
         vCards = VCardManager.getInstanceFor(conn)
         omemo = setUpOmemo(conn)
         if (omemo == null) {
-            vault?.close()
-            vault = null
+            omemoDatabase?.close()
+            omemoDatabase = null
         }
     }
 
@@ -197,13 +197,14 @@ class ConnectedUser(
     private fun setUpOmemo(conn: XMPPTCPConnection): OmemoManager? = try {
         SignalOmemoService.acknowledgeLicense()
         SignalOmemoService.setup()
-        val keys = OmemoVault(address)
-        val directory = keys.open()
-        vault = keys
-        (SignalOmemoService.getInstance() as SignalOmemoService).omemoStoreBackend =
-            SignalFileBasedOmemoStore(directory.toFile())
+        val database = AccountDatabase.open(address)
+        omemoDatabase = database
+        // Older versions kept the keys in files. With an empty database OMEMO would create a new device, so if they
+        // can't be moved over this throws and OMEMO stays off.
+        LegacyOmemo.migrate(address, database)
+        (SignalOmemoService.getInstance() as SignalOmemoService).omemoStoreBackend = SqlOmemoStore(database)
         OmemoManager.getInstanceFor(conn).also { manager ->
-            val deviceTrust = DeviceTrust(directory.resolve("trust.json"), requireApproval)
+            val deviceTrust = DeviceTrust(database, requireApproval)
             trust = deviceTrust
             manager.setTrustCallback(deviceTrust)
             manager.addOmemoMessageListener(object : OmemoMessageListener {
@@ -222,7 +223,6 @@ class ConnectedUser(
                             markable = markable,
                         ),
                     )
-                    sealKeys()
                 }
 
                 override fun onOmemoCarbonCopyReceived(
@@ -233,11 +233,9 @@ class ConnectedUser(
                 ) {
                     val body = decryptedCarbonCopy.body ?: return
                     carbons.deliver(direction, carbonCopy, body, encrypted = true)
-                    sealKeys()
                 }
             })
             manager.initialize()
-            sealKeys()
             logger.info("OMEMO ready, device {}", manager.deviceId)
         }
     } catch (e: SmackException) {
@@ -338,7 +336,6 @@ class ConnectedUser(
                     entity,
                 )
                 conn.sendStanza(stanza)
-                sealKeys()
                 SendReport(SendResult.Encrypted, stanza.stanzaId)
             } else {
                 // Built here rather than through the chat manager, to learn the stanza id.
@@ -427,7 +424,6 @@ class ConnectedUser(
         } else {
             manager.distrustOmemoIdentity(device, fingerprint)
         }
-        sealKeys()
     }
 
     /**
@@ -452,18 +448,9 @@ class ConnectedUser(
     /** Closes the connection. Blocking. */
     fun disconnect() {
         connection?.disconnect()
-        vault?.close()
-        vault = null
+        omemoDatabase?.close()
+        omemoDatabase = null
         lock.release()
-    }
-
-    /** Saves the OMEMO keys back into the encrypted vault; a failure is logged, since the keys stay in memory. */
-    private fun sealKeys() {
-        try {
-            vault?.flush()
-        } catch (e: IOException) {
-            logger.error("Could not save the OMEMO keys: {}", e.message)
-        }
     }
 
     companion object {
