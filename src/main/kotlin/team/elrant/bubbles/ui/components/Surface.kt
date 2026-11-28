@@ -35,7 +35,12 @@ fun surface(
     shadowElevation: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier.shadow(shadowElevation, shape).clip(shape).background(color, shape)) { content() }
+    // The content gets the surface's size as its minimum, as with Material's Surface: a screen's root Column then
+    // fills the window, so its centred children are centred however little they contain.
+    Box(
+        modifier.shadow(shadowElevation, shape).clip(shape).background(color, shape),
+        propagateMinConstraints = true,
+    ) { content() }
 }
 
 /**
