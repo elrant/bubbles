@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import team.elrant.bubbles.Bubbles
+import team.elrant.bubbles.model.ConversationId
 import team.elrant.bubbles.ui.components.bubblesWindow
 import team.elrant.bubbles.ui.components.confirmExitDialog
 import team.elrant.bubbles.ui.components.createWindow
@@ -88,21 +89,24 @@ fun exitApplication(bubbles: Bubbles) {
     }
 }
 
-/** One window per [Bubbles.conversations] entry; closing a window closes its conversation. */
+/**
+ * One window per [Bubbles.openConversations] entry; closing a window closes its conversation. Only chats with
+ * contacts have a window so far.
+ */
 @Composable
 private fun conversationWindows(bubbles: Bubbles) {
     val user = bubbles.signedInAccount ?: return
-    for (jid in bubbles.conversations) {
-        key(jid) {
-            val contact = bubbles.contact(jid)
+    for (conversation in bubbles.openConversations.filter { it.kind == ConversationId.Kind.DM }) {
+        key(conversation) {
+            val contact = bubbles.contact(conversation.jid)
             bubblesWindow(
                 title = "${contact.displayName} - Conversation",
                 size = CONVERSATION_WINDOW_SIZE,
                 minimumSize = CONVERSATION_WINDOW_MIN_SIZE,
                 settings = bubbles.preferences.settings,
-                onCloseRequest = { bubbles.closeConversation(jid) },
-                attention = bubbles.incoming[jid] ?: 0,
-                onFocusChange = { bubbles.conversationFocused(jid, it) },
+                onCloseRequest = { bubbles.closeConversation(conversation) },
+                attention = bubbles.incoming[conversation] ?: 0,
+                onFocusChange = { bubbles.conversationFocused(conversation, it) },
             ) {
                 conversationScreen(bubbles, user, contact)
             }
