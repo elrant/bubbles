@@ -309,7 +309,7 @@ class ConnectedUserTest {
         user.address,
         vaultFile = directory.resolve("legacy.vault"),
         legacyDirectory = directory.resolve("legacy"),
-        runtimeDirectory = directory.resolve("runtime"),
+        runtimeDirectoryFor = { directory.resolve("runtime") },
     )
 
     /** Uses the normal lock implementation on a test-owned file. */
