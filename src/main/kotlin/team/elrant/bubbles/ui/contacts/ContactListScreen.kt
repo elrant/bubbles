@@ -39,6 +39,7 @@ import org.jxmpp.jid.BareJid
 import team.elrant.bubbles.Bubbles
 import team.elrant.bubbles.model.Contact
 import team.elrant.bubbles.model.ContactGroup
+import team.elrant.bubbles.model.ConversationId
 import team.elrant.bubbles.model.SignedInAccount
 import team.elrant.bubbles.model.groupContacts
 import team.elrant.bubbles.ui.components.contextMenuBox
@@ -272,10 +273,11 @@ private fun contactEntry(
     onNewGroup: () -> Unit,
 ) {
     val key = contactKey(group.name, contact.jid)
+    val conversation = ConversationId.chatWith(contact.jid)
     DisposableEffect(key) { onDispose { drag.forget(key) } }
     contextMenuBox(
         menu = { close ->
-            menuItem("Open conversation", onClose = close, onClick = { bubbles.openConversation(contact.jid) })
+            menuItem("Open conversation", onClose = close, onClick = { bubbles.openConversation(conversation) })
             menuItem("Copy address", onClose = close, onClick = { copyToClipboard(contact.jid.toString()) })
             horizontalDivider()
             menuItem("New group…", onClose = close, onClick = onNewGroup)
@@ -284,11 +286,11 @@ private fun contactEntry(
         contactRow(
             contact,
             picture = bubbles.avatar(contact.jid),
-            unread = bubbles.unread[contact.jid] ?: 0,
+            unread = bubbles.unread[conversation] ?: 0,
             selected = selected,
             Modifier
                 .dragRow(drag, key, group, DragItem.ContactItem(contact, group), onDrop)
-                .combinedClickable(onClick = onSelect, onDoubleClick = { bubbles.openConversation(contact.jid) }),
+                .combinedClickable(onClick = onSelect, onDoubleClick = { bubbles.openConversation(conversation) }),
         )
     }
 }

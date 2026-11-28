@@ -6,11 +6,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jxmpp.jid.BareJid
-import org.jxmpp.jid.impl.JidCreate
 import org.jxmpp.stringprep.XmppStringprepException
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
+import team.elrant.bubbles.model.ConversationId
 import team.elrant.bubbles.store.HistoryStore
 import team.elrant.bubbles.xmpp.ConnectedUser
 
@@ -19,9 +18,12 @@ import team.elrant.bubbles.xmpp.ConnectedUser
  * Nothing is saved until [restore] has read the saved history, so one that couldn't be read is never overwritten.
  *
  * @param scope where the delayed writes are scheduled (the main dispatcher).
- * @param histories the live histories by contact; read on the main dispatcher, or at shutdown.
+ * @param histories the live histories by conversation; read on the main dispatcher, or at shutdown.
  */
-class HistoryKeeper(private val scope: CoroutineScope, private val histories: () -> Map<BareJid, List<ChatMessage>>) {
+class HistoryKeeper(
+    private val scope: CoroutineScope,
+    private val histories: () -> Map<ConversationId, List<ChatMessage>>,
+) {
     private var store: HistoryStore? = null
     private var job: Job? = null
 
@@ -29,17 +31,21 @@ class HistoryKeeper(private val scope: CoroutineScope, private val histories: ()
      * Reads the history saved for [connected] in the background and passes each conversation to [merge], then starts
      * saving. Does nothing if the keyring is locked or the file can't be read, or if [current] is no longer [connected].
      */
-    fun restore(connected: ConnectedUser, current: () -> ConnectedUser?, merge: (BareJid, List<ChatMessage>) -> Unit) {
+    fun restore(
+        connected: ConnectedUser,
+        current: () -> ConnectedUser?,
+        merge: (ConversationId, List<ChatMessage>) -> Unit,
+    ) {
         val target = HistoryStore(connected.address)
         scope.launch {
             val saved = withContext(Dispatchers.IO) { target.load() }
             if (current() !== connected || saved == null) return@launch
             store = target
-            for ((address, messages) in saved) {
+            for ((key, messages) in saved) {
                 try {
-                    merge(JidCreate.bareFrom(address), messages)
+                    merge(ConversationId.parse(key), messages)
                 } catch (e: XmppStringprepException) {
-                    logger.warn("Skipping the saved history of the invalid address {}: {}", address, e.message)
+                    logger.warn("Skipping the saved history of the invalid address {}: {}", key, e.message)
                 }
             }
         }
@@ -72,9 +78,9 @@ class HistoryKeeper(private val scope: CoroutineScope, private val histories: ()
         store?.save(snapshot())
     }
 
-    /** A copy of every conversation's history, keyed by the contact's address. */
+    /** A copy of every conversation's history, keyed by their [ConversationId.savedKey]. */
     private fun snapshot(): Map<String, List<ChatMessage>> =
-        histories().entries.associate { (jid, messages) -> jid.toString() to messages.toList() }
+        histories().entries.associate { (id, messages) -> id.savedKey to messages.toList() }
 
     private companion object {
         val logger = LoggerFactory.getLogger(HistoryKeeper::class.java)

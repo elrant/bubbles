@@ -24,6 +24,7 @@ import org.jxmpp.stringprep.XmppStringprepException
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.Contact
+import team.elrant.bubbles.model.ConversationId
 import team.elrant.bubbles.model.Settings
 import team.elrant.bubbles.model.SignedInAccount
 import team.elrant.bubbles.model.Status
@@ -78,36 +79,36 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
     var personalMessage by mutableStateOf("")
         private set
 
-    /** Contacts with an open conversation window, in opening order. */
-    val conversations: List<BareJid>
-        field = mutableStateListOf<BareJid>()
+    /** Conversations with an open window, in opening order. */
+    val openConversations: List<ConversationId>
+        field = mutableStateListOf<ConversationId>()
 
-    /** The messages exchanged with each contact since sign-in, oldest first; contacts without any are absent. */
-    val histories: Map<BareJid, List<ChatMessage>>
-        field = mutableStateMapOf<BareJid, SnapshotStateList<ChatMessage>>()
+    /** The messages of each conversation since sign-in, oldest first; conversations without any are absent. */
+    val histories: Map<ConversationId, List<ChatMessage>>
+        field = mutableStateMapOf<ConversationId, SnapshotStateList<ChatMessage>>()
 
-    /** Messages received per contact since their conversation was last opened; contacts without any are absent. */
-    val unread: Map<BareJid, Int>
-        field = mutableStateMapOf<BareJid, Int>()
+    /** Messages received per conversation since it was last opened; conversations without any are absent. */
+    val unread: Map<ConversationId, Int>
+        field = mutableStateMapOf<ConversationId, Int>()
 
     /**
-     * Messages received per contact since sign-in; contacts without any are absent. A change means the
+     * Messages received per conversation since sign-in; conversations without any are absent. A change means the
      * conversation window should ask for attention (see [Settings.raiseOnMessage]).
      */
-    val incoming: Map<BareJid, Int>
-        field = mutableStateMapOf<BareJid, Int>()
+    val incoming: Map<ConversationId, Int>
+        field = mutableStateMapOf<ConversationId, Int>()
 
-    /** Contacts whose archived history has been requested since sign-in, so it is fetched once per conversation. */
-    private val pulled = mutableSetOf<BareJid>()
+    /** Conversations whose archived history has been requested since sign-in, so it is fetched once each. */
+    private val pulled = mutableSetOf<ConversationId>()
 
     /** Saves the histories; started once the saved history has been loaded safely. */
     private val historyKeeper = HistoryKeeper(scope) { histories }
 
-    /** Contacts whose conversation window has the focus, i.e. whose latest messages are being read. */
-    private val focused = mutableSetOf<BareJid>()
+    /** Conversations whose window has the focus, i.e. whose latest messages are being read. */
+    private val focused = mutableSetOf<ConversationId>()
 
-    /** The stanza id of the last message of each contact that we sent a read receipt for. */
-    private val acknowledged = mutableMapOf<BareJid, String>()
+    /** The stanza id of the last message of each conversation that we sent a read receipt for. */
+    private val acknowledged = mutableMapOf<ConversationId, String>()
 
     private val avatars = mutableStateMapOf<BareJid, ImageBitmap>()
 
@@ -170,7 +171,7 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
         user = null
         historyKeeper.finish()
         contacts = emptyList()
-        conversations.clear()
+        openConversations.clear()
         histories.clear()
         unread.clear()
         incoming.clear()
@@ -196,7 +197,9 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
         onMessage = { source, from, message -> scope.launch { if (user === source) receive(from, message) } },
         onRead = { source, contact, id -> scope.launch { if (user === source) markSeen(contact, id) } },
         onReadElsewhere = { source, contact, id -> scope.launch { if (user === source) readElsewhere(contact, id) } },
-        onSynced = { source, contact, messages -> scope.launch { if (user === source) merge(contact, messages) } },
+        onSynced = { source, contact, messages ->
+            scope.launch { if (user === source) merge(ConversationId.chatWith(contact), messages) }
+        },
         onRosterChanged = { source -> scope.launch { if (user === source) updateContacts(source) } },
         requireApproval = { preferences.settings.requireDeviceApproval },
     )
@@ -283,35 +286,41 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
         }
     }
 
-    /** Opens a conversation window with [jid], unless one is already open, and marks its messages read. */
-    fun openConversation(jid: BareJid) {
-        if (jid !in conversations) conversations += jid
-        unread -= jid
-        user?.let {
-            requestAvatar(it, jid, contact(jid).avatarHash)
-            pullHistory(it, jid)
-            clocks.request(it, jid)
-        }
+    /** Opens a window for [conversation], unless one is already open, and marks its messages read. */
+    fun openConversation(conversation: ConversationId) {
+        if (conversation !in openConversations) openConversations += conversation
+        unread -= conversation
+        val current = user ?: return
+        // Avatars, clocks and the archive below are all about a contact; channels and threads have none of them yet.
+        if (conversation.kind != ConversationId.Kind.DM) return
+        requestAvatar(current, conversation.jid, contact(conversation.jid).avatarHash)
+        pullHistory(current, conversation)
+        clocks.request(current, conversation.jid)
     }
 
-    /** Closes the conversation window with [jid]. Its history is kept until sign-out. */
-    fun closeConversation(jid: BareJid) {
-        conversations -= jid
-        focused -= jid
+    /** Closes the window of [conversation]. Its history is kept until sign-out. */
+    fun closeConversation(conversation: ConversationId) {
+        openConversations -= conversation
+        focused -= conversation
     }
 
     /**
-     * Adds [text] to the history with [to] and sends it in the background, encrypted if [Settings.encryptMessages] is
+     * Adds [text] to the history of [to] and sends it in the background, encrypted if [Settings.encryptMessages] is
      * on and the contact supports it. The history entry then shows whether it was encrypted, or that it failed.
+     * Only chats with contacts can be sent to so far; for other kinds this logs and does nothing.
      */
-    fun sendMessage(to: BareJid, text: String) {
+    fun sendMessage(to: ConversationId, text: String) {
         val current = user ?: return
+        if (to.kind != ConversationId.Kind.DM) {
+            logger.warn("Not sending to the {} {}: only chats with contacts can be sent to so far", to.kind, to.jid)
+            return
+        }
         val history = mutableHistory(to)
         val pending = ChatMessage(text, outgoing = true, pending = true)
         history += pending
         val encrypt = preferences.settings.encryptMessages
         scope.launch {
-            val report = withContext(Dispatchers.IO) { current.sendMessage(to, text, encrypt) }
+            val report = withContext(Dispatchers.IO) { current.sendMessage(to.jid, text, encrypt) }
             val index = history.indexOf(pending)
             if (index >= 0) {
                 history[index] = pending.copy(
@@ -330,42 +339,47 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
      * [Settings.openOnMessage] is off, the contact is marked unread.
      */
     private fun receive(from: BareJid, message: ChatMessage) {
-        val history = mutableHistory(from)
+        val conversation = ConversationId.chatWith(from)
+        val history = mutableHistory(conversation)
         // The same message can reach us more than once, e.g. as an offline message and from the archive.
         if (message.id != null && history.any { it.id == message.id }) return
         history += message
         historyKeeper.schedule()
-        incoming[from] = (incoming[from] ?: 0) + 1
-        if (from in conversations || preferences.settings.openOnMessage) {
-            openConversation(from)
+        incoming[conversation] = (incoming[conversation] ?: 0) + 1
+        if (conversation in openConversations || preferences.settings.openOnMessage) {
+            openConversation(conversation)
         } else {
-            unread[from] = (unread[from] ?: 0) + 1
+            unread[conversation] = (unread[conversation] ?: 0) + 1
         }
-        if (from in focused) acknowledgeRead(from)
+        if (conversation in focused) acknowledgeRead(conversation)
     }
 
     /**
-     * Tells the conversation with [jid] whether its window has the focus. While it has, incoming messages count as
-     * read and are acknowledged to the contact (see [Settings.sendReadReceipts]).
+     * Tells [conversation] whether its window has the focus. While it has, incoming messages count as read and are
+     * acknowledged to the contact (see [Settings.sendReadReceipts]).
      */
-    fun conversationFocused(jid: BareJid, hasFocus: Boolean) {
+    fun conversationFocused(conversation: ConversationId, hasFocus: Boolean) {
         if (hasFocus) {
-            focused += jid
-            acknowledgeRead(jid)
+            focused += conversation
+            // Only chats with contacts have read receipts so far.
+            if (conversation.kind == ConversationId.Kind.DM) acknowledgeRead(conversation)
         } else {
-            focused -= jid
+            focused -= conversation
         }
     }
 
-    /** Sends a read receipt for the latest message from [jid], unless disabled, not asked for, or already sent. */
-    private fun acknowledgeRead(jid: BareJid) {
+    /**
+     * Sends a read receipt for the latest message of the chat [conversation] with a contact, unless disabled, not asked
+     * for, or already sent.
+     */
+    private fun acknowledgeRead(conversation: ConversationId) {
         val current = user
-        val latest = histories[jid]?.lastOrNull { !it.outgoing }
+        val latest = histories[conversation]?.lastOrNull { !it.outgoing }
         val id = latest?.id
         if (current == null || !preferences.settings.sendReadReceipts || id == null) return
-        if (!latest.markable || acknowledged[jid] == id) return
-        acknowledged[jid] = id
-        scope.launch(Dispatchers.IO) { current.readReceipts.markDisplayed(jid, id) }
+        if (!latest.markable || acknowledged[conversation] == id) return
+        acknowledged[conversation] = id
+        scope.launch(Dispatchers.IO) { current.readReceipts.markDisplayed(conversation.jid, id) }
     }
 
     /**
@@ -373,13 +387,14 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
      * here, and no receipt from us.
      */
     private fun readElsewhere(contact: BareJid, id: String) {
-        acknowledged[contact] = id
-        unread -= contact
+        val conversation = ConversationId.chatWith(contact)
+        acknowledged[conversation] = id
+        unread -= conversation
     }
 
     /** Marks our messages to [contact] up to the one with stanza id [id] as read. */
     private fun markSeen(contact: BareJid, id: String) {
-        val history = mutableHistory(contact)
+        val history = mutableHistory(ConversationId.chatWith(contact))
         val seen = history.indexOfFirst { it.id == id }
         if (seen < 0) return
         var changed = false
@@ -393,11 +408,11 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
     }
 
     /**
-     * Adds [messages] to the history with [contact] in time order, skipping ones already there. Unlike [receive], this
-     * never marks anything unread or opens a window: these messages are old or were sent by us.
+     * Adds [messages] to the history of [conversation] in time order, skipping ones already there. Unlike [receive],
+     * this never marks anything unread or opens a window: these messages are old or were sent by us.
      */
-    private fun merge(contact: BareJid, messages: List<ChatMessage>) {
-        val history = mutableHistory(contact)
+    private fun merge(conversation: ConversationId, messages: List<ChatMessage>) {
+        val history = mutableHistory(conversation)
         val known = history.mapNotNullTo(mutableSetOf()) { it.id }
         val fresh = messages.filter { it.id?.let(known::add) ?: true }
         if (fresh.isEmpty()) return
@@ -408,24 +423,30 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
 
     /**
      * Fetches archived messages from the server in the background and merges them into the histories: the latest ones
-     * with anybody if [contact] is `null`, else with [contact], once per sign-in. Failures are only logged; a failed
-     * contact is retried the next time its conversation is opened.
+     * with anybody if [chat] is `null`, else of the chat [chat] with a contact, once per sign-in. Failures are only
+     * logged; a failed chat is retried the next time its conversation is opened.
      */
-    private fun pullHistory(connected: ConnectedUser, contact: BareJid?) {
-        if (contact != null && !pulled.add(contact)) return
+    private fun pullHistory(connected: ConnectedUser, chat: ConversationId?) {
+        if (chat != null && !pulled.add(chat)) return
         scope.launch {
             try {
                 val fetched =
-                    runInterruptible(Dispatchers.IO) { connected.archive?.fetch(contact, HISTORY_PAGE).orEmpty() }
-                if (user === connected) fetched.forEach { (jid, messages) -> merge(jid, messages) }
+                    runInterruptible(Dispatchers.IO) { connected.archive?.fetch(chat?.jid, HISTORY_PAGE).orEmpty() }
+                mergeArchived(connected, fetched)
             } catch (e: SmackException) {
                 logger.warn("Could not pull the message history: {}", e.message)
-                if (contact != null) pulled -= contact
+                if (chat != null) pulled -= chat
             } catch (e: XMPPException) {
                 logger.warn("Server refused the message history: {}", e.message)
-                if (contact != null) pulled -= contact
+                if (chat != null) pulled -= chat
             }
         }
+    }
+
+    /** Merges [fetched] archive messages, by contact, into the chats with them; drops them if [connected] has gone. */
+    private fun mergeArchived(connected: ConnectedUser, fetched: Map<BareJid, List<ChatMessage>>) {
+        if (user !== connected) return
+        for ((jid, messages) in fetched) merge(ConversationId.chatWith(jid), messages)
     }
 
     /** Takes a fresh roster snapshot from [connected] and requests any new or changed avatars. */
@@ -474,8 +495,8 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
             connected.avatar(jid)?.let { Image.makeFromEncoded(it).toComposeImageBitmap() }
         }
 
-    /** The history with [contact], created if missing. Not for use during composition (see [history]). */
-    private fun mutableHistory(contact: BareJid) = histories.getOrPut(contact) { mutableStateListOf() }
+    /** The history of [conversation], created if missing. Not for use during composition (see [history]). */
+    private fun mutableHistory(conversation: ConversationId) = histories.getOrPut(conversation) { mutableStateListOf() }
 
     /** Disconnects for good. Blocking; the UI exits the process afterwards (see `exitApplication`). */
     fun shutdown() {

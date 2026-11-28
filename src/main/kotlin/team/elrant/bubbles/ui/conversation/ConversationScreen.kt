@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import team.elrant.bubbles.Bubbles
 import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.Contact
+import team.elrant.bubbles.model.ConversationId
 import team.elrant.bubbles.model.SignedInAccount
 import team.elrant.bubbles.ui.components.Receipt
 import team.elrant.bubbles.ui.components.button
@@ -75,7 +76,8 @@ private fun LocalDateTime.stamp(time: DateTimeFormatter): String =
  */
 @Composable
 fun conversationScreen(bubbles: Bubbles, user: SignedInAccount, contact: Contact, modifier: Modifier = Modifier) {
-    val messages = bubbles.histories[contact.jid].orEmpty()
+    val conversation = ConversationId.chatWith(contact.jid)
+    val messages = bubbles.histories[conversation].orEmpty()
     val settings = bubbles.preferences.settings
     val time = if (settings.use24HourClock) TIME_24H else TIME_12H
     var draft by remember(contact.jid) { mutableStateOf("") }
@@ -89,7 +91,7 @@ fun conversationScreen(bubbles: Bubbles, user: SignedInAccount, contact: Contact
     fun send() {
         val text = draft.trim()
         if (text.isEmpty()) return
-        bubbles.sendMessage(contact.jid, text)
+        bubbles.sendMessage(conversation, text)
         draft = ""
     }
 
