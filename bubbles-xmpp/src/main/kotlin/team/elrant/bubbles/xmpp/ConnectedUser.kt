@@ -2,8 +2,8 @@ package team.elrant.bubbles.xmpp
 
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.jivesoftware.smack.AbstractXMPPConnection
-import org.jivesoftware.smack.ConnectionConfiguration
-import org.jivesoftware.smack.tcp.XMPPTCPConnection
+import org.jivesoftware.smack.SmackException
+import org.jivesoftware.smack.XMPPException
 import org.jivesoftware.smack.tcp.XMPPTCPConnectionConfiguration
 import org.jivesoftware.smack.util.stringencoder.Base64
 import org.jxmpp.jid.BareJid
@@ -18,14 +18,10 @@ import team.elrant.bubbles.store.AccountDatabase
 import team.elrant.bubbles.store.AccountLock
 import team.elrant.bubbles.store.Database
 import team.elrant.bubbles.store.OmemoVault
-import java.net.InetAddress
+import java.io.IOException
 import java.security.Security
-import java.security.cert.CertificateParsingException
-import java.security.cert.X509Certificate
 import java.time.ZoneOffset
 import java.util.Date
-import javax.net.ssl.SSLPeerUnverifiedException
-import javax.net.ssl.SSLSession
 
 /**
  * The app's signed-in XMPP account: connection, roster, presence and messaging.
@@ -91,7 +87,7 @@ class ConnectedUser(
     )
 
     /** Transport and storage providers, replaceable before sign-in by in-process tests. */
-    internal var connectionSetup = ConnectionSetup(::XMPPTCPConnection, AccountLock(address), AccountDatabase::open)
+    internal var connectionSetup = ConnectionSetup(::ClientConnection, AccountLock(address), AccountDatabase::open)
 
     /** The lock for the active sign-in, kept even if the transport fails to connect. */
     private var lock: AccountLock? = null
@@ -136,8 +132,10 @@ class ConnectedUser(
      *
      * First takes the account's [AccountLock], so only one Bubbles instance can be signed in as it at a time.
      *
-     * TLS is required, and the certificate is checked against [serviceName] by [verifyCertHostname].
-     * Throws if the connection or login fails.
+     * The server is found through the domain's SRV records, direct TLS (XEP-0368) before STARTTLS, and the
+     * endpoints are tried in order until one connects; only then is the password sent, once. TLS 1.3 is the only
+     * version used, and the certificate must be for [serviceName] ([verifyCertHostname]). Throws if no endpoint
+     * connects or the login fails.
      */
     fun initializeConnection() {
         val setup = connectionSetup
@@ -145,19 +143,9 @@ class ConnectedUser(
         lock = setup.accountLock
         logger.info("logging in {}...", serviceName)
         val service = serviceName
-        val conn = setup.createConnection(
-            XMPPTCPConnectionConfiguration.builder()
-                .setSecurityMode(ConnectionConfiguration.SecurityMode.required)
-                .setXmppDomain(JidCreate.domainBareFrom(service))
-                .setHostAddress(InetAddress.getByName(service))
-                .setUsernameAndPassword(username, password)
-                .setHostnameVerifier { _, session -> verifyCertHostname(service, session) }
-                .setResource("meow")
-                .build(),
-        )
-        connection = conn
+        val conn = connectToFirstEndpoint(setup, service)
         connectedAt = Date()
-        conn.connect().login()
+        conn.login()
         logger.info("...welcome, {}!", username)
 
         chat.listen(conn)
@@ -167,6 +155,38 @@ class ConnectedUser(
         avatars.bind(conn)
         omemo.initialize(conn, address, setup.openDatabase, setup.legacyVault)
     }
+
+    /**
+     * Connects to the first of [service]'s endpoints that accepts the connection, with TLS established and the
+     * certificate checked, and returns that connection. Failed attempts are closed. Throws an [IOException] listing
+     * every failure if none works. Does not log in: a rejected password must not be sent on to the next endpoint.
+     */
+    private fun connectToFirstEndpoint(setup: ConnectionSetup, service: String): AbstractXMPPConnection {
+        val failures = mutableListOf<String>()
+        var last: Exception? = null
+        for (endpoint in setup.findEndpoints(service)) {
+            val candidate = setup.createConnection(configurationFor(endpoint, service))
+            connection = candidate
+            logger.info("connecting to {}:{} ({})", endpoint.host, endpoint.port, endpoint.tlsMode)
+            val failure = try {
+                return candidate.connect()
+            } catch (e: IOException) {
+                e
+            } catch (e: SmackException) {
+                e
+            } catch (e: XMPPException) {
+                e
+            }
+            last = failure
+            failures += "${endpoint.host}:${endpoint.port} (${endpoint.tlsMode}): ${failure.message}"
+            candidate.disconnect()
+        }
+        throw IOException("Could not connect to $service: ${failures.joinToString("; ")}", last)
+    }
+
+    /** The settings for signing in to [service] at [endpoint]; see [clientConfiguration]. */
+    private fun configurationFor(endpoint: XmppEndpoint, service: String) =
+        clientConfiguration(username, password, service, endpoint, resource = "meow")
 
     /** Snapshot of the roster with each contact's current presence; empty before [initializeConnection]. */
     fun contacts(): List<Contact> = contactRoster.contacts()
@@ -234,9 +254,6 @@ class ConnectedUser(
         /** Reports sign-in progress and certificate failures. */
         private val logger = LoggerFactory.getLogger(ConnectedUser::class.java)
 
-        /** `subjectAltName` type of a DNS name (RFC 5280 GeneralName `dNSName`). */
-        private const val DNS_NAME = 2
-
         // Smack's SASL login needs a Base64 encoder, normally registered by smack-java11, which isn't a
         // dependency; back it with the JDK's.
         init {
@@ -262,27 +279,6 @@ class ConnectedUser(
                 override fun encode(input: ByteArray): ByteArray = encoder.encode(input)
             })
         }
-
-        /** Verifies [hostname] against the peer certificate's SAN/CN without relying on the SSLSession peer host. */
-        private fun verifyCertHostname(hostname: String, session: SSLSession): Boolean = try {
-            val cert = session.peerCertificates.firstOrNull() as? X509Certificate
-            when {
-                cert == null -> false
-
-                cert.subjectAlternativeNames.orEmpty()
-                    .any { it[0] == DNS_NAME && hostname.equals(it[1] as String, ignoreCase = true) } -> true
-
-                else -> cert.subjectX500Principal.getName("RFC2253").split(",")
-                    .map { it.trim() }
-                    .any { it.startsWith("CN=") && hostname.equals(it.removePrefix("CN="), ignoreCase = true) }
-            }
-        } catch (e: SSLPeerUnverifiedException) {
-            logger.error("Hostname verification failed, peer is unverified: {}", e.message)
-            false
-        } catch (e: CertificateParsingException) {
-            logger.error("Hostname verification failed, unparsable certificate: {}", e.message)
-            false
-        }
     }
 }
 
@@ -293,10 +289,12 @@ class ConnectedUser(
  * @property accountLock excludes other instances from using the same account.
  * @property openDatabase opens the unlocked account database.
  * @property legacyVault overrides the location of the legacy key store.
+ * @property findEndpoints the places to connect to for an XMPP domain, best first.
  */
 internal class ConnectionSetup(
     val createConnection: (XMPPTCPConnectionConfiguration) -> AbstractXMPPConnection,
     val accountLock: AccountLock,
     val openDatabase: (String) -> Database,
     val legacyVault: OmemoVault? = null,
+    val findEndpoints: (String) -> List<XmppEndpoint> = XmppEndpoints.system()::discover,
 )

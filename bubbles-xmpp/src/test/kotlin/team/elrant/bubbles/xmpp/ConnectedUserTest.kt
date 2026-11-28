@@ -58,6 +58,7 @@ class ConnectedUserTest {
                 },
                 lockFor(user),
                 { throw IOException("OMEMO storage disabled for this roster test") },
+                findEndpoints = { listOf(LOCAL_ENDPOINT) },
             )
             user.initializeConnection()
             assertEquals(listOf("connect", "login"), connection.lifecycle)
@@ -90,6 +91,7 @@ class ConnectedUserTest {
                     { configuration -> InProcessXmppConnection(configuration, server).also { connection = it } },
                     lockFor(user),
                     { error("A failed login must not open the account database") },
+                    findEndpoints = { listOf(LOCAL_ENDPOINT) },
                 )
                 user.initializeConnection()
             }
@@ -116,6 +118,7 @@ class ConnectedUserTest {
                 { configuration -> InProcessXmppConnection(configuration, server).also { connection = it } },
                 lockFor(user),
                 { throw IOException("OMEMO storage disabled for this plain chat test") },
+                findEndpoints = { listOf(LOCAL_ENDPOINT) },
             )
             user.initializeConnection()
 
@@ -160,6 +163,7 @@ class ConnectedUserTest {
                 lockFor(user),
                 { Database.open(directory.resolve("account.db"), KeyWrap.random()).also { database = it } },
                 legacyVaultFor(user),
+                findEndpoints = { listOf(LOCAL_ENDPOINT) },
             )
             user.initializeConnection()
             assertNotNull(user.ownIdentity())
@@ -204,6 +208,92 @@ class ConnectedUserTest {
         }
     }
 
+    /** An unreachable endpoint is skipped; direct TLS and STARTTLS each get the settings that suit them. */
+    @Test
+    fun triesNextEndpointOnFailure() {
+        val user = ConnectedUser("bub11-test-failover", "test-password", "example.test")
+        val server = InProcessXmppServer(contact)
+        val configurations = mutableListOf<XMPPTCPConnectionConfiguration>()
+        val attempts = mutableListOf<InProcessXmppConnection>()
+        try {
+            user.connectionSetup = ConnectionSetup(
+                { configuration ->
+                    configurations += configuration
+                    val failure = IOException("refused").takeIf { configurations.size == 1 }
+                    InProcessXmppConnection(configuration, server, failure).also { attempts += it }
+                },
+                lockFor(user),
+                { throw IOException("OMEMO storage disabled for this test") },
+                findEndpoints = { listOf(TLS_ENDPOINT, PLAIN_ENDPOINT) },
+            )
+            user.initializeConnection()
+
+            assertEquals(2, configurations.size)
+            val (direct, starttls) = configurations
+            assertEquals("tls.example.test", direct.host.toString())
+            assertEquals(443, direct.port.nativeRepresentation())
+            assertEquals(ConnectionConfiguration.SecurityMode.disabled, direct.securityMode)
+            assertTrue(direct.socketFactory is DirectTlsSocketFactory)
+            assertEquals("plain.example.test", starttls.host.toString())
+            assertEquals(5222, starttls.port.nativeRepresentation())
+            assertEquals(ConnectionConfiguration.SecurityMode.required, starttls.securityMode)
+            assertFalse(starttls.socketFactory is DirectTlsSocketFactory)
+            for (configuration in configurations) {
+                assertEquals("example.test", configuration.xmppServiceDomain.toString())
+                assertEquals(listOf("TLSv1.3"), configuration.enabledSSLProtocols.toList())
+            }
+            assertEquals(listOf("connect"), attempts[0].lifecycle)
+            assertEquals(listOf("connect", "login"), attempts[1].lifecycle)
+        } finally {
+            user.disconnect()
+        }
+    }
+
+    /** When no endpoint connects, the error names every endpoint and why it failed. */
+    @Test
+    fun reportsEveryEndpointThatFailed() {
+        val user = ConnectedUser("bub11-test-unreachable", "test-password", "example.test")
+        val server = InProcessXmppServer(contact)
+        var count = 0
+        try {
+            user.connectionSetup = ConnectionSetup(
+                { configuration -> InProcessXmppConnection(configuration, server, IOException("refused ${++count}")) },
+                lockFor(user),
+                { throw IOException("OMEMO storage disabled for this test") },
+                findEndpoints = { listOf(TLS_ENDPOINT, PLAIN_ENDPOINT) },
+            )
+            val failure = assertFailsWith<IOException> { user.initializeConnection() }
+            val message = failure.message.orEmpty()
+            assertTrue("tls.example.test:443 (DIRECT): refused 1" in message, message)
+            assertTrue("plain.example.test:5222 (STARTTLS): refused 2" in message, message)
+        } finally {
+            user.disconnect()
+        }
+    }
+
+    /** A rejected password stops the sign-in; it is not sent to the next endpoint. */
+    @Test
+    fun passwordGoesToOneEndpointOnly() {
+        val user = ConnectedUser("bub11-test-password", "invalid-password", "example.test")
+        val server = InProcessXmppServer(contact)
+        var created = 0
+        try {
+            user.connectionSetup = ConnectionSetup(
+                { configuration ->
+                    created++
+                    InProcessXmppConnection(configuration, server)
+                },
+                lockFor(user),
+                { error("A failed login must not open the account database") },
+                findEndpoints = { listOf(TLS_ENDPOINT, PLAIN_ENDPOINT) },
+            )
+            assertFailsWith<IOException> { user.initializeConnection() }
+            assertEquals(1, created)
+        } finally {
+            user.disconnect()
+        }
+    }
+
     /** The other OMEMO device signs in through the same fixture's PEP nodes. */
     private fun peerConnection(server: InProcessXmppServer) = InProcessXmppConnection(
         XMPPTCPConnectionConfiguration.builder()
@@ -224,4 +314,16 @@ class ConnectedUserTest {
 
     /** Uses the normal lock implementation on a test-owned file. */
     private fun lockFor(user: ConnectedUser) = AccountLock(user.address, directory.resolve("account.lock"))
+
+    /** Endpoints the tests hand to the connection. */
+    private companion object {
+        /** The endpoint the in-process transport pretends to reach. */
+        val LOCAL_ENDPOINT = XmppEndpoint("localhost", 5222, TlsMode.STARTTLS)
+
+        /** A direct-TLS endpoint, tried before [PLAIN_ENDPOINT]. */
+        val TLS_ENDPOINT = XmppEndpoint("tls.example.test", 443, TlsMode.DIRECT)
+
+        /** A STARTTLS endpoint, tried after [TLS_ENDPOINT]. */
+        val PLAIN_ENDPOINT = XmppEndpoint("plain.example.test", 5222, TlsMode.STARTTLS)
+    }
 }
