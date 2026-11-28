@@ -35,15 +35,18 @@ import javax.crypto.spec.SecretKeySpec
  * @param account the account's address, `name@server`.
  * @param vaultFile where the sealed copy is kept.
  * @param legacyDirectory where older versions kept the plain files.
- * @param runtimeDirectory the directory holding the working files; defaults to one under `$XDG_RUNTIME_DIR`.
+ * @param runtimeDirectoryFor finds the directory holding the working files, when they are first needed; defaults to
+ *   one under `$XDG_RUNTIME_DIR`. It is not asked for unless there is old data to read, because it fails where that
+ *   variable doesn't exist (Windows, macOS), and a vault with nothing to read must not stop OMEMO from starting.
  */
 class OmemoVault(
     private val account: String,
     private val vaultFile: Path = omemoConfig().resolve("$account.vault"),
     private val legacyDirectory: Path = omemoConfig().resolve(account),
-    private val runtimeDirectory: Path = runtimeBase().resolve(account),
+    runtimeDirectoryFor: () -> Path = { runtimeBase().resolve(account) },
 ) {
     private var key: ByteArray? = null
+    private val runtimeDirectory: Path by lazy(runtimeDirectoryFor)
 
     /** The directory the key store works in; valid after [open]. */
     val directory: Path get() = runtimeDirectory
