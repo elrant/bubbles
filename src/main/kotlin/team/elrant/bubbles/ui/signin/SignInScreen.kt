@@ -14,16 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,9 +31,19 @@ import kotlinx.coroutines.launch
 import team.elrant.bubbles.Bubbles
 import team.elrant.bubbles.SignInException
 import team.elrant.bubbles.model.Status
+import team.elrant.bubbles.ui.components.alertDialog
+import team.elrant.bubbles.ui.components.button
+import team.elrant.bubbles.ui.components.checkbox
+import team.elrant.bubbles.ui.components.circularProgressIndicator
 import team.elrant.bubbles.ui.components.displayPicture
+import team.elrant.bubbles.ui.components.outlinedButton
+import team.elrant.bubbles.ui.components.outlinedTextField
 import team.elrant.bubbles.ui.components.statusDot
 import team.elrant.bubbles.ui.components.statusSelector
+import team.elrant.bubbles.ui.components.surface
+import team.elrant.bubbles.ui.components.text
+import team.elrant.bubbles.ui.components.textButton
+import team.elrant.bubbles.ui.theme.BubblesTheme
 
 /**
  * Sign-in form, prefilled with the remembered address. While signing in it shows progress with a
@@ -90,22 +90,22 @@ fun signInScreen(bubbles: Bubbles, onOpenSettings: () -> Unit, modifier: Modifie
         if (signInNow) signIn()
     }
 
-    Surface(modifier.fillMaxSize()) {
+    surface(modifier.fillMaxSize()) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Bubbles", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            text("Bubbles", style = BubblesTheme.typography.headlineMedium, color = BubblesTheme.colors.primary)
             Spacer(Modifier.height(20.dp))
             displayPicture(address.ifBlank { "?" }, status, 112.dp)
             Spacer(Modifier.height(24.dp))
 
             if (busy) {
-                CircularProgressIndicator()
+                circularProgressIndicator()
                 Spacer(Modifier.height(12.dp))
-                Text("Signing in…")
+                text("Signing in…")
                 Spacer(Modifier.height(16.dp))
-                OutlinedButton(onClick = { job?.cancel() }) { Text("Cancel") }
+                outlinedButton(onClick = { job?.cancel() }) { text("Cancel") }
             } else {
                 signInForm(
                     address = address, onAddress = { address = it },
@@ -116,17 +116,17 @@ fun signInScreen(bubbles: Bubbles, onOpenSettings: () -> Unit, modifier: Modifie
                     onSubmit = ::signIn,
                 )
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onOpenSettings) { Text("Settings") }
+                textButton(onClick = onOpenSettings) { text("Settings") }
             }
         }
     }
 
     error?.let { message ->
-        AlertDialog(
+        alertDialog(
             onDismissRequest = { error = null },
-            title = { Text("Bubbles - Sign-in error") },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
+            title = { text("Bubbles - Sign-in error") },
+            text = { text(message) },
+            confirmButton = { textButton(onClick = { error = null }) { text("OK") } },
         )
     }
 }
@@ -158,35 +158,35 @@ private fun signInForm(
 ) {
     val submit = KeyboardActions(onDone = { onSubmit() })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
+        outlinedTextField(
             address, onAddress, Modifier.fillMaxWidth(),
-            label = { Text("Address") }, placeholder = { Text("name@example.org") }, singleLine = true,
+            label = { text("Address") }, placeholder = { text("name@example.org") }, singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = submit,
         )
-        OutlinedTextField(
+        outlinedTextField(
             password, onPassword, Modifier.fillMaxWidth(),
-            label = { Text("Password") }, singleLine = true,
+            label = { text("Password") }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = submit,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Sign in as:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            text("Sign in as:", color = BubblesTheme.colors.onSurfaceVariant)
             Spacer(Modifier.width(4.dp))
             statusSelector(onSelect = onStatus) {
                 statusDot(status)
                 Spacer(Modifier.width(6.dp))
-                Text(status.label)
+                text(status.label)
             }
         }
         // Pull the checkbox's built-in touch padding back so it lines up with the fields.
         Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(rememberMe, onRememberMe)
-            Text("Remember me")
+            checkbox(rememberMe, onRememberMe)
+            text("Remember me")
         }
         Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(rememberPassword, onRememberPassword)
-            Text("Remember password in the system keyring")
+            checkbox(rememberPassword, onRememberPassword)
+            text("Remember password in the system keyring")
         }
-        Button(onClick = onSubmit, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Sign in") }
+        button(onClick = onSubmit, modifier = Modifier.align(Alignment.CenterHorizontally)) { text("Sign in") }
     }
 }

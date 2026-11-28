@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import team.elrant.bubbles.model.Status
+import team.elrant.bubbles.ui.theme.BubblesTheme
 import team.elrant.bubbles.ui.theme.color
 
 // Proportions of a display picture, relative to its outer edge length.
@@ -59,15 +58,15 @@ fun displayPicture(
             Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(size * PICTURE_CORNER))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(BubblesTheme.colors.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             if (picture != null) {
                 Image(picture, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
-                Text(
+                text(
                     initials(name),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = BubblesTheme.colors.onSurfaceVariant,
                     fontSize = (size.value * INITIALS_SIZE).sp,
                     fontWeight = FontWeight.SemiBold,
                 )

@@ -2,8 +2,6 @@ package team.elrant.bubbles.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -19,6 +17,7 @@ import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import org.slf4j.LoggerFactory
+import team.elrant.bubbles.ui.theme.BubblesTheme
 
 private val logger = LoggerFactory.getLogger("team.elrant.bubbles.ui.components.QrCode")
 
@@ -40,7 +39,7 @@ private val DEFAULT_SIZE = 200.dp
 fun qrCode(content: String, modifier: Modifier = Modifier, size: Dp = DEFAULT_SIZE) {
     val matrix = remember(content) { encode(content) }
     if (matrix == null) {
-        Text("Could not make a QR code.", modifier, style = MaterialTheme.typography.labelMedium)
+        text("Could not make a QR code.", modifier, style = BubblesTheme.typography.labelMedium)
         return
     }
     Canvas(modifier.size(size)) {
