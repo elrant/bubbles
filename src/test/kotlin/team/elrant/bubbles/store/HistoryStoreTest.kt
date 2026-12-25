@@ -22,7 +22,7 @@ class HistoryStoreTest {
     lateinit var directory: Path
 
     /** Keeps the history tests independent of the system keyring and the XMPP module's test sources. */
-    private val secrets = object : SecretStore {
+    private val secrets = object : DatabaseKeySlot {
         /** The current key, which tests can remove or replace. */
         var stored: ByteArray? = null
 

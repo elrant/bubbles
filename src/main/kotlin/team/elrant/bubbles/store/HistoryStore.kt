@@ -2,8 +2,8 @@ package team.elrant.bubbles.store
 
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
-import team.elrant.bubbles.secrets.Keyring
 import team.elrant.bubbles.secrets.KeyringException
+import team.elrant.bubbles.secrets.openSystemSecretStore
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -195,6 +195,6 @@ class HistoryStore(
 
         /** The key that sealed the old history file, if the keyring still has it. */
         private fun legacyKeyFromKeyring(account: String): ByteArray? =
-            Keyring.open().use { it.get(account, LEGACY_KEY_KIND) }
+            openSystemSecretStore().use { it.get(account, LEGACY_KEY_KIND) }
     }
 }

@@ -13,7 +13,7 @@ import java.nio.file.Path
  *
  * I/O errors are logged and otherwise ignored.
  *
- * @param file JSON file to use; defaults to `$XDG_CONFIG_HOME/bubbles/account.json`.
+ * @param file JSON file to use; defaults to `account.json` in the config directory.
  */
 class AccountStore(private val file: Path = configFile("account.json")) {
     /** The remembered address, or `null` if none or the file is unreadable. */
@@ -26,7 +26,7 @@ class AccountStore(private val file: Path = configFile("account.json")) {
 
     /** Remembers [address], replacing any previous one. */
     fun save(address: String) = try {
-        Files.createDirectories(file.parent)
+        AppDirectories.createPrivate(file.parent)
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), SavedAccount(address))
     } catch (e: IOException) {
         logger.warn("Could not write {}: {}", file, e.message)

@@ -7,12 +7,8 @@ import org.freedesktop.dbus.exceptions.DBusException
 import org.freedesktop.dbus.exceptions.DBusExecutionException
 import org.freedesktop.dbus.types.Variant
 import org.slf4j.LoggerFactory
-import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-
-/** The keyring can't be used: no Secret Service on the session bus, the user dismissed a prompt, or a call failed. */
-class KeyringException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 /**
  * The user's keyring through the freedesktop.org Secret Service (GNOME Keyring, KeePassXC, KWallet's compatibility
@@ -26,9 +22,8 @@ class Keyring private constructor(
     private val connection: DBusConnection,
     private val service: ServiceApi,
     private val session: DBusPath,
-) : AutoCloseable {
-    /** The secret saved for [account] and [kind], or `null` if there is none. */
-    fun get(account: String, kind: String): ByteArray? = call {
+) : SecretStore {
+    override fun get(account: String, kind: String): ByteArray? = call {
         val item = find(account, kind) ?: return@call null
         val secret = remote(item.path, ItemApi::class.java).getSecret(session)
         // With the plain algorithm the secret comes back as is: same session, no encryption parameters. Paths are
@@ -40,10 +35,11 @@ class Keyring private constructor(
         secret.value
     }
 
-    /** Saves [secret] for [account] and [kind], replacing any previous one; [label] is what the keyring shows. */
-    fun put(account: String, kind: String, label: String, secret: ByteArray) = call {
+    override fun put(account: String, kind: String, label: String, secret: ByteArray) = call {
         val collection = service.readAlias(DEFAULT_ALIAS)
-        if (collection.path == NO_OBJECT) throw KeyringException("The keyring has no default collection")
+        if (collection.path == NO_OBJECT) {
+            throw KeyringException("The keyring has no default collection", failure = SecretFailure.Unavailable)
+        }
         unlock(collection)
         val properties = mapOf(
             "org.freedesktop.Secret.Item.Label" to Variant(label),
@@ -55,8 +51,7 @@ class Keyring private constructor(
         awaitPrompt(created.prompt)
     }
 
-    /** Removes the secret saved for [account] and [kind], if any. */
-    fun delete(account: String, kind: String) = call {
+    override fun delete(account: String, kind: String) = call {
         val item = find(account, kind) ?: return@call
         awaitPrompt(remote(item.path, ItemApi::class.java).delete())
     }
@@ -87,7 +82,7 @@ class Keyring private constructor(
         val result = service.unlock(listOf(path))
         // Without a prompt the keyring unlocks the object (or reports it already is) right away.
         if (result.prompt.path == NO_OBJECT && result.unlocked.none { it.path == path.path }) {
-            throw KeyringException("Could not unlock the keyring")
+            throw KeyringException("Could not unlock the keyring", failure = SecretFailure.Dismissed)
         }
         awaitPrompt(result.prompt)
     }
@@ -103,10 +98,12 @@ class Keyring private constructor(
         }.use {
             remote(prompt.path, PromptApi::class.java).prompt("")
             if (!done.await(PROMPT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                throw KeyringException("The keyring prompt timed out")
+                throw KeyringException("The keyring prompt timed out", failure = SecretFailure.Dismissed)
             }
         }
-        if (dismissed) throw KeyringException("The keyring prompt was dismissed")
+        if (dismissed) {
+            throw KeyringException("The keyring prompt was dismissed", failure = SecretFailure.Dismissed)
+        }
     }
 
     private fun <I : org.freedesktop.dbus.interfaces.DBusInterface> remote(path: String, type: Class<I>): I =
@@ -136,7 +133,7 @@ class Keyring private constructor(
             val connection = try {
                 DBusConnectionBuilder.forSessionBus().build()
             } catch (e: DBusException) {
-                throw KeyringException("No D-Bus session bus: ${e.message}", e)
+                throw KeyringException("No D-Bus session bus: ${e.message}", e, SecretFailure.Unavailable)
             }
             return try {
                 val service = connection.getRemoteObject(BUS_NAME, SERVICE_PATH, ServiceApi::class.java)
@@ -156,6 +153,7 @@ class Keyring private constructor(
             throw KeyringException(
                 "No Secret Service (is a keyring such as GNOME Keyring running?): ${cause.message}",
                 cause,
+                SecretFailure.Unavailable,
             )
         }
     }

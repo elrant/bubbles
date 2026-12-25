@@ -68,6 +68,8 @@ tasks.withType<AbstractArchiveTask> {
 tasks.shadowJar {
   archiveClassifier = ""
   manifest.attributes["Main-Class"] = mainClassName
+  // The secret stores on Windows and macOS call the system's libraries.
+  manifest.attributes["Enable-Native-Access"] = "ALL-UNNAMED"
   mergeServiceFiles()
 }
 

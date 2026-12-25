@@ -147,7 +147,7 @@ class Database private constructor(val connection: Connection) : AutoCloseable {
          * doesn't fit an existing file, and [DatabaseException] for any other failure.
          */
         fun open(file: Path, key: ByteArray): Database = synchronized(OPEN_LOCK) {
-            Files.createDirectories(file.parent)
+            AppDirectories.createPrivate(file.parent)
             val database = Database(connect(file, key))
             try {
                 database.migrate()

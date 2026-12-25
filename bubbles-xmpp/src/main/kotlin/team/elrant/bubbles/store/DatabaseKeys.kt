@@ -2,7 +2,7 @@ package team.elrant.bubbles.store
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import org.slf4j.LoggerFactory
-import team.elrant.bubbles.secrets.Keyring
+import team.elrant.bubbles.secrets.openSystemSecretStore
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
 import java.io.IOException
@@ -20,7 +20,7 @@ class KeyMissingException(message: String) : IOException(message)
  * Where the database key is kept day to day. Calls block and fail with
  * [team.elrant.bubbles.secrets.KeyringException].
  */
-interface SecretStore {
+interface DatabaseKeySlot {
     /** The saved key, or `null` if there is none. */
     fun get(): ByteArray?
 
@@ -36,7 +36,7 @@ interface SecretStore {
  * @param keyFile where the sealed copies are kept.
  * @param secrets where the key itself is kept.
  */
-class DatabaseKeys(private val keyFile: Path, private val secrets: SecretStore) {
+class DatabaseKeys(private val keyFile: Path, private val secrets: DatabaseKeySlot) {
     /**
      * The key for the database: the one in the keyring, or, if there is none and the database doesn't exist yet
      * ([databaseExists] is `false`), a new one that is saved there first. A database without its key is never given
@@ -182,12 +182,12 @@ class DatabaseKeys(private val keyFile: Path, private val secrets: SecretStore) 
             directory.resolve("$account.keys"),
         ) { DatabaseKeys(it, KeyringSecrets(account)) }
 
-        /** [SecretStore] on the Secret Service keyring, opened for each call. */
-        private class KeyringSecrets(private val account: String) : SecretStore {
-            override fun get(): ByteArray? = Keyring.open().use { it.get(account, KEY_KIND) }
+        /** [DatabaseKeySlot] in the system's secret store, opened for each call. */
+        private class KeyringSecrets(private val account: String) : DatabaseKeySlot {
+            override fun get(): ByteArray? = openSystemSecretStore().use { it.get(account, KEY_KIND) }
 
             override fun put(key: ByteArray) =
-                Keyring.open().use { it.put(account, KEY_KIND, "Bubbles database key ($account)", key) }
+                openSystemSecretStore().use { it.put(account, KEY_KIND, "Bubbles database key ($account)", key) }
         }
     }
 }
