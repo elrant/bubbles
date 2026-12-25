@@ -1,6 +1,7 @@
 package team.elrant.bubbles.xmpp
 
 import org.jivesoftware.smack.ConnectionConfiguration
+import org.jivesoftware.smack.packet.Presence
 import org.jivesoftware.smack.tcp.XMPPTCPConnectionConfiguration
 import org.jivesoftware.smackx.chat_markers.element.ChatMarkersElements
 import org.jivesoftware.smackx.omemo.OmemoManager
@@ -59,10 +60,11 @@ class ConnectedUserTest {
                 lockFor(user),
                 { throw IOException("OMEMO storage disabled for this roster test") },
                 findEndpoints = { listOf(LOCAL_ENDPOINT) },
+                resource = { TEST_RESOURCE },
             )
             user.initializeConnection()
             assertEquals(listOf("connect", "login"), connection.lifecycle)
-            assertEquals("${user.address}/meow", connection.user.toString())
+            assertEquals("${user.address}/$TEST_RESOURCE", connection.user.toString())
             assertEquals(listOf(Contact(contact, "Peer", listOf("Friends"), Status.Offline, null)), user.contacts())
 
             connection.receive(
@@ -92,6 +94,7 @@ class ConnectedUserTest {
                     lockFor(user),
                     { error("A failed login must not open the account database") },
                     findEndpoints = { listOf(LOCAL_ENDPOINT) },
+                    resource = { TEST_RESOURCE },
                 )
                 user.initializeConnection()
             }
@@ -119,6 +122,7 @@ class ConnectedUserTest {
                 lockFor(user),
                 { throw IOException("OMEMO storage disabled for this plain chat test") },
                 findEndpoints = { listOf(LOCAL_ENDPOINT) },
+                resource = { TEST_RESOURCE },
             )
             user.initializeConnection()
 
@@ -164,6 +168,7 @@ class ConnectedUserTest {
                 { Database.open(directory.resolve("account.db"), KeyWrap.random()).also { database = it } },
                 legacyVaultFor(user),
                 findEndpoints = { listOf(LOCAL_ENDPOINT) },
+                resource = { TEST_RESOURCE },
             )
             user.initializeConnection()
             assertNotNull(user.ownIdentity())
@@ -225,6 +230,7 @@ class ConnectedUserTest {
                 lockFor(user),
                 { throw IOException("OMEMO storage disabled for this test") },
                 findEndpoints = { listOf(TLS_ENDPOINT, PLAIN_ENDPOINT) },
+                resource = { TEST_RESOURCE },
             )
             user.initializeConnection()
 
@@ -261,6 +267,7 @@ class ConnectedUserTest {
                 lockFor(user),
                 { throw IOException("OMEMO storage disabled for this test") },
                 findEndpoints = { listOf(TLS_ENDPOINT, PLAIN_ENDPOINT) },
+                resource = { TEST_RESOURCE },
             )
             val failure = assertFailsWith<IOException> { user.initializeConnection() }
             val message = failure.message.orEmpty()
@@ -286,12 +293,57 @@ class ConnectedUserTest {
                 lockFor(user),
                 { error("A failed login must not open the account database") },
                 findEndpoints = { listOf(TLS_ENDPOINT, PLAIN_ENDPOINT) },
+                resource = { TEST_RESOURCE },
             )
             assertFailsWith<IOException> { user.initializeConnection() }
             assertEquals(1, created)
         } finally {
             user.disconnect()
         }
+    }
+
+    /** A dropped link is retried, and the new session gets our presence back; signing out ends that. */
+    @Test
+    fun reconnectsAfterDrop() {
+        val reconnected = LinkedBlockingQueue<ConnectedUser>()
+        val user =
+            ConnectedUser("test-reconnect", "test-password", "localhost", onReconnected = { reconnected.add(it) })
+        val server = InProcessXmppServer(contact)
+        val attempts = LinkedBlockingQueue<Int>()
+        lateinit var connection: InProcessXmppConnection
+        try {
+            user.connectionSetup = ConnectionSetup(
+                { configuration -> InProcessXmppConnection(configuration, server).also { connection = it } },
+                lockFor(user),
+                { throw IOException("OMEMO storage disabled for this test") },
+                findEndpoints = { listOf(LOCAL_ENDPOINT) },
+                resource = { TEST_RESOURCE },
+                reconnectDelayMillis = { attempt ->
+                    attempts.add(attempt)
+                    // The first attempt finds the network still down.
+                    if (attempt > 0) connection.connectFailure = null
+                    10L
+                },
+            )
+            user.initializeConnection()
+            user.setPresence(Status.Busy, "Working")
+            connection.sentPresences.clear()
+
+            connection.connectFailure = IOException("network down")
+            connection.drop()
+
+            assertSame(user, reconnected.poll(5, TimeUnit.SECONDS))
+            assertEquals(listOf("connect", "login", "connect", "connect", "login"), connection.lifecycle)
+            assertEquals(listOf(0, 1), attempts.toList())
+            assertEquals("${user.address}/$TEST_RESOURCE", connection.user.toString())
+            val restored = connection.sentPresences.last()
+            assertEquals(Presence.Mode.dnd, restored.mode)
+            assertEquals("Working", restored.status)
+        } finally {
+            user.disconnect()
+        }
+        assertFalse(connection.isConnected)
+        assertNull(reconnected.poll(200, TimeUnit.MILLISECONDS))
     }
 
     /** The other OMEMO device signs in through the same fixture's PEP nodes. */
@@ -317,6 +369,9 @@ class ConnectedUserTest {
 
     /** Endpoints the tests hand to the connection. */
     private companion object {
+        /** The resource the tests sign in with, so that the user's own file is never touched. */
+        const val TEST_RESOURCE = "bubbles-0123abcd"
+
         /** The endpoint the in-process transport pretends to reach. */
         val LOCAL_ENDPOINT = XmppEndpoint("localhost", 5222, TlsMode.STARTTLS)
 

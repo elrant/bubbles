@@ -161,4 +161,7 @@ internal class ClientConnection(configuration: XMPPTCPConnectionConfiguration) :
 
     /** True after STARTTLS, and always over direct TLS. */
     override fun isSecureConnection(): Boolean = directTls || super.isSecureConnection()
+
+    /** Treats the link as broken: closes it as after a network error, which keeps the stream resumable. */
+    fun drop() = notifyConnectionError(IOException("The server stopped answering"))
 }
