@@ -37,6 +37,15 @@ interface SecretStore {
  * @param secrets where the key itself is kept.
  */
 class DatabaseKeys(private val keyFile: Path, private val secrets: SecretStore) {
+    /** Whether there is a recovery key that the user confirmed having written down. */
+    val recoveryConfirmed: Boolean get() = read().recoveryConfirmed == true
+
+    /** Whether a recovery key was ever made. */
+    val hasRecoveryKey: Boolean get() = read().recovery != null
+
+    /** Whether the key is also sealed under a passphrase. */
+    val hasPassphrase: Boolean get() = read().passphrase != null
+
     /**
      * The key for the database: the one in the keyring, or, if there is none and the database doesn't exist yet
      * ([databaseExists] is `false`), a new one that is saved there first. A database without its key is never given
@@ -46,13 +55,19 @@ class DatabaseKeys(private val keyFile: Path, private val secrets: SecretStore) 
     fun obtain(databaseExists: Boolean): ByteArray {
         val found = secrets.get()?.takeIf { it.size == KeyWrap.KEY_BYTES }
         return when {
-            found != null -> found
+            found != null -> {
+                found
+            }
 
-            databaseExists -> throw KeyMissingException(
-                "The keyring has no key for the existing database; use the recovery key",
-            )
+            databaseExists -> {
+                throw KeyMissingException("The keyring has no key for the existing database; use the recovery key")
+            }
 
-            else -> KeyWrap.random().also(secrets::put)
+            else -> {
+                // Copies in a key file left from an earlier database seal another key. They are kept, not reused.
+                setAsideKeyFile()
+                KeyWrap.random().also(secrets::put)
+            }
         }
     }
 
@@ -62,18 +77,21 @@ class DatabaseKeys(private val keyFile: Path, private val secrets: SecretStore) 
      */
     fun exportRecoveryKey(key: ByteArray): String {
         val recovery = KeyWrap.random()
-        update { it.copy(recovery = KeyWrap.wrap(recovery, key, RECOVERY).encode()) }
+        update { it.copy(recovery = KeyWrap.wrap(recovery, key, RECOVERY).encode(), recoveryConfirmed = false) }
         return KeyWrap.encodeRecoveryKey(recovery)
     }
 
+    /** Records that the user has written down the current recovery key. */
+    fun confirmRecoveryKey() = update { it.copy(recoveryConfirmed = it.recovery != null) }
+
     /**
-     * The database key behind [recoveryCode], saved to the keyring again; `null` if the code is malformed, wrong, or
-     * no recovery key was ever made.
+     * The database key behind [recoveryCode], saved to the keyring again; `null` if the code is malformed or wrong,
+     * no recovery key was ever made, or [opens] says that the key doesn't open the database.
      */
-    fun recover(recoveryCode: String): ByteArray? {
+    fun recover(recoveryCode: String, opens: (ByteArray) -> Boolean): ByteArray? {
         val recovery = KeyWrap.decodeRecoveryKey(recoveryCode)
         val sealed = read().recovery?.decode()
-        return if (recovery == null || sealed == null) null else unwrapAndRestore(recovery, sealed, RECOVERY)
+        return if (recovery == null || sealed == null) null else unwrapAndRestore(recovery, sealed, RECOVERY, opens)
     }
 
     /** Seals [key] under [passphrase], so that [unlockWithPassphrase] can return it. Slow by design (Argon2id). */
@@ -84,15 +102,26 @@ class DatabaseKeys(private val keyFile: Path, private val secrets: SecretStore) 
         update { it.copy(passphrase = SealedPassphrase(salt.encode(), cost.memoryKib, cost.iterations, sealed)) }
     }
 
-    /** The database key behind [passphrase], saved to the keyring again; `null` if it is wrong or none was set. */
-    fun unlockWithPassphrase(passphrase: CharArray): ByteArray? {
+    /**
+     * The database key behind [passphrase], saved to the keyring again; `null` if the passphrase is wrong, none was
+     * set, or [opens] says that the key doesn't open the database.
+     */
+    fun unlockWithPassphrase(passphrase: CharArray, opens: (ByteArray) -> Boolean): ByteArray? {
         val sealed = read().passphrase?.open() ?: return null
-        return unwrapAndRestore(KeyWrap.deriveKek(passphrase, sealed.salt, sealed.cost), sealed.wrapped, PASSPHRASE)
+        val kek = KeyWrap.deriveKek(passphrase, sealed.salt, sealed.cost)
+        return unwrapAndRestore(kek, sealed.wrapped, PASSPHRASE, opens)
     }
 
-    /** The key in [wrapped] under [kek], put back into the keyring; `null` if [kek] is wrong. */
-    private fun unwrapAndRestore(kek: ByteArray, wrapped: ByteArray, purpose: String): ByteArray? =
-        KeyWrap.unwrap(kek, wrapped, purpose)?.also(secrets::put)
+    /**
+     * The key in [wrapped] under [kek], put back into the keyring; `null` if [kek] is wrong or the key fails [opens].
+     * The key file can belong to another database, and saving its key unchecked would replace a good one.
+     */
+    private fun unwrapAndRestore(
+        kek: ByteArray,
+        wrapped: ByteArray,
+        purpose: String,
+        opens: (ByteArray) -> Boolean,
+    ): ByteArray? = KeyWrap.unwrap(kek, wrapped, purpose)?.takeIf(opens)?.also(secrets::put)
 
     /** What the key file says; empty if it doesn't exist or can't be read, which just means nothing is set up. */
     private fun read(): KeyFile {
@@ -108,7 +137,16 @@ class DatabaseKeys(private val keyFile: Path, private val secrets: SecretStore) 
         }
     }
 
+    /** Renames an existing key file, so that new copies don't mix with ones that seal another key. */
+    private fun setAsideKeyFile() {
+        if (!Files.exists(keyFile)) return
+        val aside = keyFile.resolveSibling("${keyFile.fileName}.old-${System.currentTimeMillis()}")
+        Files.move(keyFile, aside)
+        logger.warn("Kept the unused key file {} as {}", keyFile, aside)
+    }
+
     /** Applies [change] to the key file and writes it back, atomically. */
+    @Synchronized
     private fun update(change: (KeyFile) -> KeyFile) {
         // A key file that exists but can't be read is not replaced, or the copies it holds would be lost.
         if (Files.exists(keyFile)) {
@@ -134,6 +172,7 @@ class DatabaseKeys(private val keyFile: Path, private val secrets: SecretStore) 
     private data class KeyFile(
         @param:JsonProperty("recovery") val recovery: String? = null,
         @param:JsonProperty("passphrase") val passphrase: SealedPassphrase? = null,
+        @param:JsonProperty("recoveryConfirmed") val recoveryConfirmed: Boolean? = null,
     )
 
     /** A key sealed under a passphrase, with what is needed to derive the wrapping key again. */
