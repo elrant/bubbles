@@ -11,8 +11,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** A [SecretStore] in memory, standing in for the keyring. */
-class FakeSecrets(var stored: ByteArray? = null) : SecretStore {
+/** A [DatabaseKeySlot] in memory, standing in for the keyring. */
+class FakeSecrets(var stored: ByteArray? = null) : DatabaseKeySlot {
     override fun get(): ByteArray? = stored
 
     override fun put(key: ByteArray) {

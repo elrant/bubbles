@@ -1,8 +1,8 @@
 package team.elrant.bubbles.store
 
 import org.slf4j.LoggerFactory
-import team.elrant.bubbles.secrets.Keyring
 import team.elrant.bubbles.secrets.KeyringException
+import team.elrant.bubbles.secrets.openSystemSecretStore
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -119,7 +119,7 @@ class OmemoVault(
     }
 
     /** The vault key from the keyring; a new random one, saved there, if there is none yet. */
-    private fun loadKey(): ByteArray = Keyring.open().use { keyring ->
+    private fun loadKey(): ByteArray = openSystemSecretStore().use { keyring ->
         keyring.get(account, KEY_KIND)?.takeIf { it.size == KEY_BYTES } ?: ByteArray(KEY_BYTES).also { fresh ->
             RANDOM.nextBytes(fresh)
             keyring.put(account, KEY_KIND, "Bubbles OMEMO vault key ($account)", fresh)

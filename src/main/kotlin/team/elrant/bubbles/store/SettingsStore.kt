@@ -18,7 +18,7 @@ import java.nio.file.Path
  * Missing or unrecognised values fall back to their defaults, so files from older or newer versions still load.
  * I/O errors are logged and otherwise ignored.
  *
- * @param file JSON file to use; defaults to `$XDG_CONFIG_HOME/bubbles/settings.json`.
+ * @param file JSON file to use; defaults to `settings.json` in the config directory.
  */
 class SettingsStore(private val file: Path = configFile("settings.json")) {
     /** The saved settings, or the defaults if none are saved or the file is unreadable. */
@@ -31,7 +31,7 @@ class SettingsStore(private val file: Path = configFile("settings.json")) {
 
     /** Saves [settings], replacing the previous ones. Blocking. */
     fun save(settings: Settings) = try {
-        Files.createDirectories(file.parent)
+        AppDirectories.createPrivate(file.parent)
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), SavedSettings.from(settings))
     } catch (e: IOException) {
         logger.warn("Could not write {}: {}", file, e.message)

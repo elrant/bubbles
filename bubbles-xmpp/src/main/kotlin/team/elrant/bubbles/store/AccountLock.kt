@@ -3,7 +3,6 @@ package team.elrant.bubbles.store
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
-import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 
@@ -17,9 +16,12 @@ class AccountInUseException(account: String) :
  * lock when the process ends, however it ends.
  *
  * @param account the account's address, `name@server`.
- * @param file the lock file; defaults to one under `$XDG_RUNTIME_DIR`, or the temporary directory without it.
+ * @param file the lock file; defaults to one under [AppDirectories.locks].
  */
-class AccountLock(private val account: String, private val file: Path = lockDirectory().resolve("$account.lock")) {
+class AccountLock(
+    private val account: String,
+    private val file: Path = AppDirectories.current.locks.resolve("$account.lock"),
+) {
     private var channel: FileChannel? = null
 
     /**
@@ -30,7 +32,7 @@ class AccountLock(private val account: String, private val file: Path = lockDire
     @Synchronized
     fun acquire() {
         if (channel != null) return
-        Files.createDirectories(file.parent)
+        AppDirectories.createPrivate(file.parent)
         val opened = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE)
         repeat(ATTEMPTS) {
             // The lock is per process, so a holder in this one shows up as an overlapping lock instead of a null
@@ -60,11 +62,5 @@ class AccountLock(private val account: String, private val file: Path = lockDire
     private companion object {
         const val ATTEMPTS = 12
         const val RETRY_MS = 250L
-
-        fun lockDirectory(): Path {
-            val base = System.getenv("XDG_RUNTIME_DIR")?.takeIf { it.isNotBlank() }
-                ?: System.getProperty("java.io.tmpdir")
-            return Path.of(base, "bubbles", "locks")
-        }
     }
 }
