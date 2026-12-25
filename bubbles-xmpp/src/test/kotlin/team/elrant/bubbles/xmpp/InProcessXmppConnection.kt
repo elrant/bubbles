@@ -4,6 +4,7 @@ import org.jivesoftware.smack.AbstractXMPPConnection
 import org.jivesoftware.smack.ConnectionConfiguration
 import org.jivesoftware.smack.packet.IQ
 import org.jivesoftware.smack.packet.Message
+import org.jivesoftware.smack.packet.Presence
 import org.jivesoftware.smack.packet.Stanza
 import org.jivesoftware.smack.packet.TopLevelStreamElement
 import org.jivesoftware.smack.packet.XmlEnvironment
@@ -27,13 +28,19 @@ import java.util.concurrent.LinkedBlockingQueue
 internal class InProcessXmppConnection(
     configuration: ConnectionConfiguration,
     private val server: InProcessXmppServer,
-    private val connectFailure: IOException? = null,
+    var connectFailure: IOException? = null,
 ) : AbstractXMPPConnection(configuration) {
     /** Records which parts of the transport lifecycle the caller invoked. */
     val lifecycle = mutableListOf<String>()
 
     /** Messages sent by the caller, available to the peer for decryption or delivery. */
     val sentMessages = LinkedBlockingQueue<Message>()
+
+    /** Presences sent by the caller. */
+    val sentPresences = LinkedBlockingQueue<Presence>()
+
+    /** Breaks the link the way a network error does. */
+    fun drop() = notifyConnectionError(IOException("Link dropped by test"))
 
     /** Opens the dummy transport. */
     override fun connectInternal() {
@@ -64,6 +71,7 @@ internal class InProcessXmppConnection(
         when (element) {
             is IQ -> if (element.isRequestIQ) server.answer(element, getUser().asBareJid(), this)
             is Message -> sentMessages.add(element)
+            is Presence -> sentPresences.add(element)
         }
     }
 

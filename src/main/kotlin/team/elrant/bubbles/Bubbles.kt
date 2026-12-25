@@ -194,15 +194,21 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
         username = jid.localpart.toString(),
         password = password,
         serviceName = jid.domain.toString(),
-        onMessage = { source, from, message -> scope.launch { if (user === source) receive(from, message) } },
-        onRead = { source, contact, id -> scope.launch { if (user === source) markSeen(contact, id) } },
-        onReadElsewhere = { source, contact, id -> scope.launch { if (user === source) readElsewhere(contact, id) } },
+        onMessage = { source, from, message -> ifCurrent(source) { receive(from, message) } },
+        onRead = { source, contact, id -> ifCurrent(source) { markSeen(contact, id) } },
+        onReadElsewhere = { source, contact, id -> ifCurrent(source) { readElsewhere(contact, id) } },
         onSynced = { source, contact, messages ->
-            scope.launch { if (user === source) merge(ConversationId.chatWith(contact), messages) }
+            ifCurrent(source) { merge(ConversationId.chatWith(contact), messages) }
         },
-        onRosterChanged = { source -> scope.launch { if (user === source) updateContacts(source) } },
+        onRosterChanged = { source -> ifCurrent(source) { updateContacts(source) } },
         requireApproval = { preferences.settings.requireDeviceApproval },
+        onReconnected = { source -> ifCurrent(source) { catchUp(source) } },
     )
+
+    /** Runs [action] on the main scope if [source] is still the signed-in user by then. */
+    private fun ifCurrent(source: ConnectedUser, action: suspend () -> Unit) {
+        scope.launch { if (user === source) action() }
+    }
 
     /**
      * Connects and logs in [connected], then publishes [status] unless it is the default. On any
@@ -441,6 +447,13 @@ class Bubbles(accounts: AccountStore = AccountStore(), settingsStore: SettingsSt
                 if (chat != null) pulled -= chat
             }
         }
+    }
+
+    /** Fetches what may have arrived while [connected] was offline, for the latest and the open chats. */
+    private fun catchUp(connected: ConnectedUser) {
+        pulled.clear()
+        pullHistory(connected, null)
+        openConversations.filter { it.kind == ConversationId.Kind.DM }.forEach { pullHistory(connected, it) }
     }
 
     /** Merges [fetched] archive messages, by contact, into the chats with them; drops them if [connected] has gone. */

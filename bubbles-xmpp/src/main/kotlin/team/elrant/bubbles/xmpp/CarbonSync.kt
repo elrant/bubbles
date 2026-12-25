@@ -42,6 +42,12 @@ internal class CarbonSync(
                 deliverMarker(direction, carbonCopy)
             }
         }
+        request(connection)
+    }
+
+    /** Asks the server for copies; needed again for every new session, unlike the listener [enable] adds. */
+    fun request(connection: XMPPConnection) {
+        val carbons = CarbonManager.getInstanceFor(connection)
         try {
             if (carbons.isSupportedByServer) {
                 carbons.enableCarbons()

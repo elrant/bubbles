@@ -18,6 +18,10 @@ import java.time.ZoneOffset
  * @param roster supplies the best presence for each contact once it has loaded.
  */
 internal class UserPresence(private val connection: () -> XMPPConnection?, private val roster: ContactRoster) {
+    /** What [setPresence] last published, to publish again on a new session. */
+    @Volatile
+    private var chosen: Pair<Status, String>? = null
+
     /**
      * Broadcasts our presence. Blocking. [Status.Offline] is sent as plain available, since it
      * isn't selectable.
@@ -26,6 +30,7 @@ internal class UserPresence(private val connection: () -> XMPPConnection?, priva
      * @param personalMessage presence status text; blank sends none.
      */
     fun setPresence(status: Status, personalMessage: String) {
+        chosen = status to personalMessage
         val conn = connection() ?: return
         val presence = conn.stanzaFactory.buildPresenceStanza()
             .ofType(Presence.Type.available)
@@ -38,6 +43,11 @@ internal class UserPresence(private val connection: () -> XMPPConnection?, priva
             )
         if (personalMessage.isNotBlank()) presence.setStatus(personalMessage)
         conn.sendStanza(presence.build())
+    }
+
+    /** Publishes the last chosen presence again, if one was chosen. Blocking. */
+    fun restore() {
+        chosen?.let { (status, personalMessage) -> setPresence(status, personalMessage) }
     }
 
     /**

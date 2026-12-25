@@ -6,6 +6,7 @@ import org.jivesoftware.smack.SmackException
 import org.jivesoftware.smack.XMPPException
 import org.jivesoftware.smack.tcp.XMPPTCPConnectionConfiguration
 import org.jivesoftware.smack.util.stringencoder.Base64
+import org.jivesoftware.smackx.ping.PingManager
 import org.jxmpp.jid.BareJid
 import org.jxmpp.jid.impl.JidCreate
 import org.slf4j.LoggerFactory
@@ -18,6 +19,7 @@ import team.elrant.bubbles.store.AccountDatabase
 import team.elrant.bubbles.store.AccountLock
 import team.elrant.bubbles.store.Database
 import team.elrant.bubbles.store.OmemoVault
+import team.elrant.bubbles.store.deviceResource
 import java.io.IOException
 import java.security.Security
 import java.time.ZoneOffset
@@ -43,6 +45,7 @@ import java.util.Date
  * @param onRosterChanged invoked with this connection when roster entries or contact presences change.
  * @param requireApproval whether OMEMO devices not seen before must be approved instead of trusted on first use;
  *   read whenever a device turns up.
+ * @param onReconnected invoked after a dropped connection came back as a new session, so messages may have been missed.
  */
 class ConnectedUser(
     val username: String,
@@ -59,6 +62,7 @@ class ConnectedUser(
         },
     private val onRosterChanged: (source: ConnectedUser) -> Unit = {},
     private val requireApproval: () -> Boolean = { false },
+    private val onReconnected: (source: ConnectedUser) -> Unit = {},
 ) {
     /** Active Smack transport, assigned before login so a failed attempt can also be closed. */
     private var connection: AbstractXMPPConnection? = null
@@ -91,6 +95,9 @@ class ConnectedUser(
 
     /** The lock for the active sign-in, kept even if the transport fails to connect. */
     private var lock: AccountLock? = null
+
+    /** Restores the connection after a drop; `null` before sign-in has succeeded. */
+    private var reconnect: Reconnect? = null
 
     /** Routes copies of messages sent or received by other devices on this account. */
     private val carbons = CarbonSync(
@@ -136,6 +143,8 @@ class ConnectedUser(
      * endpoints are tried in order until one connects; only then is the password sent, once. TLS 1.3 is the only
      * version used, and the certificate must be for [serviceName] ([verifyCertHostname]). Throws if no endpoint
      * connects or the login fails.
+     *
+     * Once logged in, a connection that drops is reconnected to the same endpoint until [disconnect]; see [Reconnect].
      */
     fun initializeConnection() {
         val setup = connectionSetup
@@ -147,6 +156,7 @@ class ConnectedUser(
         connectedAt = Date()
         conn.login()
         logger.info("...welcome, {}!", username)
+        keepConnected(conn, setup.reconnectDelayMillis)
 
         chat.listen(conn)
         carbons.enable(conn)
@@ -154,6 +164,27 @@ class ConnectedUser(
         contactRoster.load(conn)
         avatars.bind(conn)
         omemo.initialize(conn, address, setup.openDatabase, setup.legacyVault)
+    }
+
+    /** Reconnects [conn] after a drop, and pings the server so that a silently dead link counts as one. */
+    private fun keepConnected(conn: AbstractXMPPConnection, delayMillis: (Int) -> Long) {
+        reconnect = Reconnect(delayMillis) { restoreSession(conn) }.apply { watch(conn) }
+        PingManager.getInstanceFor(conn).apply {
+            pingInterval = PING_INTERVAL_SECONDS
+            registerPingFailedListener { (conn as? ClientConnection)?.drop() }
+        }
+    }
+
+    /** Sets up what a new session on [conn] has lost; the roster reloads by itself. */
+    private fun restoreSession(conn: AbstractXMPPConnection) {
+        connectedAt = Date()
+        carbons.request(conn)
+        try {
+            presence.restore()
+        } catch (e: SmackException) {
+            logger.warn("Could not restore the presence: {}", e.message)
+        }
+        onReconnected(this)
     }
 
     /**
@@ -186,7 +217,7 @@ class ConnectedUser(
 
     /** The settings for signing in to [service] at [endpoint]; see [clientConfiguration]. */
     private fun configurationFor(endpoint: XmppEndpoint, service: String) =
-        clientConfiguration(username, password, service, endpoint, resource = "meow")
+        clientConfiguration(username, password, service, endpoint, resource = connectionSetup.resource())
 
     /** Snapshot of the roster with each contact's current presence; empty before [initializeConnection]. */
     fun contacts(): List<Contact> = contactRoster.contacts()
@@ -243,6 +274,7 @@ class ConnectedUser(
 
     /** Closes the connection. Blocking. */
     fun disconnect() {
+        reconnect?.stop()
         connection?.disconnect()
         omemo.closeStore()
         lock?.release()
@@ -251,6 +283,9 @@ class ConnectedUser(
 
     /** Installs the shared Smack providers and checks TLS certificates. */
     companion object {
+        /** How long the server may be silent before we ping it. */
+        private const val PING_INTERVAL_SECONDS = 60
+
         /** Reports sign-in progress and certificate failures. */
         private val logger = LoggerFactory.getLogger(ConnectedUser::class.java)
 
@@ -290,6 +325,8 @@ class ConnectedUser(
  * @property openDatabase opens the unlocked account database.
  * @property legacyVault overrides the location of the legacy key store.
  * @property findEndpoints the places to connect to for an XMPP domain, best first.
+ * @property resource the resource this device binds.
+ * @property reconnectDelayMillis the wait before each reconnect attempt, counted from 0.
  */
 internal class ConnectionSetup(
     val createConnection: (XMPPTCPConnectionConfiguration) -> AbstractXMPPConnection,
@@ -297,4 +334,6 @@ internal class ConnectionSetup(
     val openDatabase: (String) -> Database,
     val legacyVault: OmemoVault? = null,
     val findEndpoints: (String) -> List<XmppEndpoint> = XmppEndpoints.system()::discover,
+    val resource: () -> String = ::deviceResource,
+    val reconnectDelayMillis: (Int) -> Long = ::backoffMillis,
 )
