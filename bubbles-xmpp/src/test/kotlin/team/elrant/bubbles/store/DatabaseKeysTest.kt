@@ -29,6 +29,9 @@ class DatabaseKeysTest {
     private val cheap = Argon2Cost(memoryKib = 64, iterations = 1)
     private val keys by lazy { DatabaseKeys(directory.resolve("a.keys"), secrets) }
 
+    /** Accepts every key: there is no database here. [AccountRecoveryTest] checks keys against a real one. */
+    private val anyKey = { _: ByteArray -> true }
+
     @Test
     fun `first start makes a key`() {
         val key = keys.obtain(databaseExists = false)
@@ -54,7 +57,7 @@ class DatabaseKeysTest {
         val key = keys.obtain(databaseExists = false)
         val code = keys.exportRecoveryKey(key)
         secrets.stored = null
-        assertContentEquals(key, keys.recover(code))
+        assertContentEquals(key, keys.recover(code, anyKey))
         assertContentEquals(key, secrets.stored, "the recovered key goes back into the keyring")
     }
 
@@ -63,15 +66,15 @@ class DatabaseKeysTest {
         val key = keys.obtain(databaseExists = false)
         keys.exportRecoveryKey(key)
         secrets.stored = null
-        assertNull(keys.recover(KeyWrap.encodeRecoveryKey(KeyWrap.random())))
-        assertNull(keys.recover("not a key"))
+        assertNull(keys.recover(KeyWrap.encodeRecoveryKey(KeyWrap.random()), anyKey))
+        assertNull(keys.recover("not a key", anyKey))
         assertNull(secrets.stored)
     }
 
     @Test
     fun `no recovery key gives null`() {
         val code = KeyWrap.encodeRecoveryKey(KeyWrap.random())
-        assertNull(DatabaseKeys(directory.resolve("none.keys"), secrets).recover(code))
+        assertNull(DatabaseKeys(directory.resolve("none.keys"), secrets).recover(code, anyKey))
     }
 
     @Test
@@ -80,8 +83,8 @@ class DatabaseKeysTest {
         val old = keys.exportRecoveryKey(key)
         val new = keys.exportRecoveryKey(key)
         secrets.stored = null
-        assertNull(keys.recover(old))
-        assertContentEquals(key, keys.recover(new))
+        assertNull(keys.recover(old, anyKey))
+        assertContentEquals(key, keys.recover(new, anyKey))
     }
 
     @Test
@@ -89,9 +92,9 @@ class DatabaseKeysTest {
         val key = keys.obtain(databaseExists = false)
         keys.protectWithPassphrase(key, "correct horse".toCharArray(), cheap)
         secrets.stored = null
-        assertNull(keys.unlockWithPassphrase("wrong".toCharArray()))
+        assertNull(keys.unlockWithPassphrase("wrong".toCharArray(), anyKey))
         assertNull(secrets.stored)
-        assertContentEquals(key, keys.unlockWithPassphrase("correct horse".toCharArray()))
+        assertContentEquals(key, keys.unlockWithPassphrase("correct horse".toCharArray(), anyKey))
         assertContentEquals(key, secrets.stored)
     }
 
@@ -100,15 +103,15 @@ class DatabaseKeysTest {
         val key = keys.obtain(databaseExists = false)
         val code = keys.exportRecoveryKey(key)
         keys.protectWithPassphrase(key, "pw".toCharArray(), cheap)
-        assertContentEquals(key, keys.recover(code))
-        assertContentEquals(key, keys.unlockWithPassphrase("pw".toCharArray()))
+        assertContentEquals(key, keys.recover(code, anyKey))
+        assertContentEquals(key, keys.unlockWithPassphrase("pw".toCharArray(), anyKey))
     }
 
     @Test
     fun `unset passphrase gives null`() {
         val key = keys.obtain(databaseExists = false)
         keys.exportRecoveryKey(key)
-        assertNull(keys.unlockWithPassphrase("anything".toCharArray()), "no passphrase was set")
+        assertNull(keys.unlockWithPassphrase("anything".toCharArray(), anyKey), "no passphrase was set")
     }
 
     @Test

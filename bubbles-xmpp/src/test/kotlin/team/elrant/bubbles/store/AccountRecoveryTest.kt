@@ -9,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Tests of [AccountRecovery] against a real database file and an in-memory keyring. */
@@ -79,6 +81,33 @@ class AccountRecoveryTest {
         assertFailsWith<WrongKeyException> { recovery.setPassphrase("pw".toCharArray(), cheap) }
         assertContentEquals(sealed, Files.readAllBytes(directory.resolve("a.keys")))
         assertEquals(UnlockResult.Unlocked, recovery.unlockWithRecoveryKey(code))
+    }
+
+    @Test
+    fun `a foreign key is never saved`() {
+        firstStart()
+        val good = secrets.stored
+        // A key file that belongs to another database, with codes that are right for that file.
+        Files.deleteIfExists(directory.resolve("a.keys"))
+        val foreign = KeyWrap.random()
+        val code = keys.exportRecoveryKey(foreign)
+        keys.protectWithPassphrase(foreign, "pw".toCharArray(), cheap)
+
+        assertEquals(UnlockResult.Wrong, recovery.unlockWithRecoveryKey(code))
+        assertContentEquals(good, secrets.stored, "after the recovery key")
+        assertEquals(UnlockResult.Wrong, recovery.unlockWithPassphrase("pw".toCharArray()))
+        assertContentEquals(good, secrets.stored, "after the passphrase")
+    }
+
+    @Test
+    fun `no database saves no key`() {
+        firstStart()
+        val code = recovery.newRecoveryKey()
+        Files.delete(databaseFile)
+        secrets.stored = null
+        assertEquals(UnlockResult.Wrong, recovery.unlockWithRecoveryKey(code))
+        assertNull(secrets.stored, "there was nothing to check the key against")
+        assertFalse(Files.exists(databaseFile), "checking a key must not create a database")
     }
 
     @Test

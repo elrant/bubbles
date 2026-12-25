@@ -68,10 +68,11 @@ class AccountRecovery(private val databaseFile: Path, private val keys: Database
 
     /** Unlocks with the recovery key as the user typed it. */
     fun unlockWithRecoveryKey(code: String): UnlockResult =
-        if (KeyWrap.decodeRecoveryKey(code) == null) UnlockResult.Malformed else result(keys.recover(code))
+        if (KeyWrap.decodeRecoveryKey(code) == null) UnlockResult.Malformed else result(keys.recover(code, ::opens))
 
     /** Unlocks with the passphrase. Slow by design. */
-    fun unlockWithPassphrase(passphrase: CharArray): UnlockResult = result(keys.unlockWithPassphrase(passphrase))
+    fun unlockWithPassphrase(passphrase: CharArray): UnlockResult =
+        result(keys.unlockWithPassphrase(passphrase, ::opens))
 
     /**
      * The key, checked against the database if there is one, so that a wrong key from the keyring is never sealed
@@ -87,12 +88,17 @@ class AccountRecovery(private val databaseFile: Path, private val keys: Database
     /** What could open a database that the keyring can't. */
     private fun locked() = KeyState.Locked(keys.hasRecoveryKey, keys.hasPassphrase)
 
-    /** Whether the unwrapped [key], now in the keyring, opens the database. */
-    private fun result(key: ByteArray?): UnlockResult = when {
-        key == null -> UnlockResult.Wrong
-        check() is KeyState.Ready -> UnlockResult.Unlocked
-        else -> UnlockResult.Wrong
+    /** Whether [key] opens the database. Without a database there is nothing to check it against, so it doesn't. */
+    private fun opens(key: ByteArray): Boolean = try {
+        val exists = Files.exists(databaseFile)
+        if (exists) Database.open(databaseFile, key).close()
+        exists
+    } catch (_: WrongKeyException) {
+        false
     }
+
+    /** The outcome of an unlock that returned [key], which is only there if it opened the database and was saved. */
+    private fun result(key: ByteArray?): UnlockResult = if (key == null) UnlockResult.Wrong else UnlockResult.Unlocked
 
     /** Finds the files of an account. */
     companion object {
