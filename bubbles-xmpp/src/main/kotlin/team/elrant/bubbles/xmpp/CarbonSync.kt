@@ -8,6 +8,7 @@ import org.jivesoftware.smackx.carbons.CarbonManager
 import org.jivesoftware.smackx.carbons.packet.CarbonExtension
 import org.jivesoftware.smackx.chat_markers.element.ChatMarkersElements
 import org.jxmpp.jid.BareJid
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 
@@ -93,6 +94,6 @@ internal class CarbonSync(
     }
 
     private companion object {
-        val logger = LoggerFactory.getLogger(CarbonSync::class.java)
+        val logger: Logger = LoggerFactory.getLogger(CarbonSync::class.java)
     }
 }

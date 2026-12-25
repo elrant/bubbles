@@ -74,12 +74,11 @@ private fun DrawScope.check(color: Color, stroke: Float, offset: Float) {
     drawLine(color, tip, Offset(offset + h * CHECK_END_X, h * CHECK_END_Y), stroke, StrokeCap.Round)
 }
 
-/** Draws a cross filling the icon. */
+/** Draws a cross filling the icon, kept one [stroke] away from the edges. */
 private fun DrawScope.cross(color: Color, stroke: Float) {
-    val inset = stroke
-    val far = size.height - inset
-    drawLine(color, Offset(inset, inset), Offset(far, far), stroke, StrokeCap.Round)
-    drawLine(color, Offset(far, inset), Offset(inset, far), stroke, StrokeCap.Round)
+    val far = size.height - stroke
+    drawLine(color, Offset(stroke, stroke), Offset(far, far), stroke, StrokeCap.Round)
+    drawLine(color, Offset(far, stroke), Offset(stroke, far), stroke, StrokeCap.Round)
 }
 
 // Points of a check mark, as fractions of the icon's height.

@@ -7,6 +7,7 @@ import org.jivesoftware.smackx.chat_markers.ChatMarkersManager
 import org.jivesoftware.smackx.chat_markers.ChatMarkersState
 import org.jivesoftware.smackx.chat_markers.element.ChatMarkersElements
 import org.jxmpp.jid.BareJid
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
 /**
@@ -55,6 +56,6 @@ class ReadReceipts(
     }
 
     private companion object {
-        val logger = LoggerFactory.getLogger(ReadReceipts::class.java)
+        val logger: Logger = LoggerFactory.getLogger(ReadReceipts::class.java)
     }
 }

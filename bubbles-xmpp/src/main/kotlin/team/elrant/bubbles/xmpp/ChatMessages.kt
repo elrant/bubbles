@@ -10,6 +10,7 @@ import org.jivesoftware.smackx.omemo.exceptions.CryptoFailedException
 import org.jivesoftware.smackx.omemo.exceptions.UndecidedOmemoIdentityException
 import org.jivesoftware.smackx.pubsub.PubSubException
 import org.jxmpp.jid.BareJid
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 import java.io.IOException
@@ -110,7 +111,7 @@ internal class ChatMessages(
     /** Keeps chat diagnostics scoped to this feature. */
     private companion object {
         /** Records sends and incoming plain messages. */
-        val logger = LoggerFactory.getLogger(ChatMessages::class.java)
+        val logger: Logger = LoggerFactory.getLogger(ChatMessages::class.java)
     }
 }
 

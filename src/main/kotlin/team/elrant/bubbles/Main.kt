@@ -22,7 +22,7 @@ private enum class Backend { X11, Wayland }
 
 /** Entry point: picks the windowing backend from [args], then opens the UI. */
 fun main(args: Array<String>) {
-    val backend = configureBackend(parseBackend(args))
+    configureBackend(parseBackend(args))
     val bubbles = Bubbles()
     // Ctrl+C / `kill` must take the same orderly exit as closing the window: it saves the history and signs out
     // cleanly, and under Wayland the toolkit's shutdown hook would otherwise deadlock (see exitApplication).
@@ -69,9 +69,9 @@ private fun usageError(message: String): Nothing {
  * renders through Swing graphics (on the CPU) instead. JBR's launcher always sets
  * `awt.toolkit.name` itself, so it is overridden here rather than left to the command line.
  *
- * @return the backend actually used: Wayland falls back to X11 when `WAYLAND_DISPLAY` is unset.
+ * Wayland falls back to X11 when `WAYLAND_DISPLAY` is unset.
  */
-private fun configureBackend(requested: Backend): Backend {
+private fun configureBackend(requested: Backend) {
     val backend = if (requested == Backend.Wayland && System.getenv("WAYLAND_DISPLAY") == null) {
         logger.warn("--wayland requested but WAYLAND_DISPLAY is not set; falling back to X11")
         Backend.X11
@@ -91,5 +91,4 @@ private fun configureBackend(requested: Backend): Backend {
             logger.info("Using native Wayland backend (CPU rendering)")
         }
     }
-    return backend
 }

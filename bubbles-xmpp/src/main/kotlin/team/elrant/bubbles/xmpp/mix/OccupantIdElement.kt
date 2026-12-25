@@ -8,7 +8,6 @@ import org.jivesoftware.smack.provider.ExtensionElementProvider
 import org.jivesoftware.smack.util.XmlStringBuilder
 import org.jivesoftware.smack.xml.XmlPullParser
 import org.jxmpp.JxmppContext
-import javax.xml.namespace.QName
 
 /**
  * XEP-0421 `<occupant-id xmlns="urn:xmpp:occupant-id:0" id="..."/>` extension identifying a sender within a channel.
@@ -37,9 +36,6 @@ data class OccupantIdElement(val id: String) : ExtensionElement {
 
         /** Attribute name carrying the occupant identifier. */
         const val ATTR_ID: String = "id"
-
-        /** Qualified XML name of `<occupant-id xmlns="urn:xmpp:occupant-id:0"/>`. */
-        val QNAME: QName = QName(NAMESPACE, ELEMENT)
 
         /** Returns the [OccupantIdElement] attached to [message], or `null` if absent. */
         fun from(message: Message): OccupantIdElement? = message.getExtension(OccupantIdElement::class.java)

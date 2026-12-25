@@ -82,7 +82,6 @@ fun bubblesWindow(
     val currentContent by rememberUpdatedState(content)
     val currentOnFocusChange by rememberUpdatedState(onFocusChange)
     val currentOnCloseRequest by rememberUpdatedState(onCloseRequest)
-    val currentSettings by rememberUpdatedState(settings)
     val frame = remember {
         createWindow(title, size, minimumSize, { currentOnCloseRequest() }) { currentContent() }
     }

@@ -7,11 +7,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jxmpp.stringprep.XmppStringprepException
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.ConversationId
 import team.elrant.bubbles.store.HistoryStore
 import team.elrant.bubbles.xmpp.ConnectedUser
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Restores the message histories from a [HistoryStore] at sign-in and writes them back shortly after they change.
@@ -56,7 +58,7 @@ class HistoryKeeper(
         val target = store ?: return
         job?.cancel()
         job = scope.launch {
-            delay(SAVE_DELAY_MS)
+            delay(SAVE_DELAY)
             val snapshot = snapshot()
             withContext(Dispatchers.IO) { target.save(snapshot) }
         }
@@ -83,9 +85,9 @@ class HistoryKeeper(
         histories().entries.associate { (id, messages) -> id.savedKey to messages.toList() }
 
     private companion object {
-        val logger = LoggerFactory.getLogger(HistoryKeeper::class.java)
+        val logger: Logger = LoggerFactory.getLogger(HistoryKeeper::class.java)
 
         /** How long after a change the history is written, so that a burst of changes costs one write. */
-        const val SAVE_DELAY_MS = 2000L
+        val SAVE_DELAY = 2.seconds
     }
 }

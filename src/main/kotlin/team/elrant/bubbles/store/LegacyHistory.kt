@@ -1,6 +1,7 @@
 package team.elrant.bubbles.store
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 import tools.jackson.core.JacksonException
@@ -80,8 +81,8 @@ internal class LegacyHistory(private val file: Path) {
     }
 
     private companion object {
-        val logger = LoggerFactory.getLogger(LegacyHistory::class.java)
-        val MAPPER = JsonMapper.builder().build()
+        val logger: Logger = LoggerFactory.getLogger(LegacyHistory::class.java)
+        val MAPPER: JsonMapper = JsonMapper.builder().build()
         val MAGIC = "BUBHST1".toByteArray()
         const val NONCE_BYTES = 12
         const val TAG_BITS = 128

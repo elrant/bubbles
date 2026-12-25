@@ -5,6 +5,7 @@ import org.jivesoftware.smack.packet.Message
 import org.jivesoftware.smackx.forward.packet.Forwarded
 import org.jivesoftware.smackx.mam.MamManager
 import org.jxmpp.jid.BareJid
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 import java.time.LocalDateTime
@@ -57,6 +58,6 @@ class MessageArchive(private val connection: XMPPConnection, private val own: Ba
     }
 
     private companion object {
-        val logger = LoggerFactory.getLogger(MessageArchive::class.java)
+        val logger: Logger = LoggerFactory.getLogger(MessageArchive::class.java)
     }
 }

@@ -6,6 +6,7 @@ import org.jivesoftware.smack.roster.Roster
 import org.jivesoftware.smack.roster.RosterListener
 import org.jxmpp.jid.BareJid
 import org.jxmpp.jid.Jid
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.Contact
 
@@ -76,6 +77,6 @@ internal class ContactRoster(private val onChanged: () -> Unit) {
     /** Keeps the roster log category scoped to this feature. */
     private companion object {
         /** Reports rejected roster changes. */
-        val logger = LoggerFactory.getLogger(ContactRoster::class.java)
+        val logger: Logger = LoggerFactory.getLogger(ContactRoster::class.java)
     }
 }

@@ -16,6 +16,7 @@ import org.jivesoftware.smackx.omemo.trust.OmemoFingerprint
 import org.jivesoftware.smackx.omemo.trust.TrustState
 import org.jivesoftware.smackx.pubsub.PubSubException
 import org.jxmpp.jid.BareJid
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.ChatMessage
 import team.elrant.bubbles.model.OmemoIdentity
@@ -186,6 +187,6 @@ internal class OmemoEncryption(
     /** Keeps setup and incoming encryption diagnostics together. */
     private companion object {
         /** Reports setup failures and decrypted message arrival. */
-        val logger = LoggerFactory.getLogger(OmemoEncryption::class.java)
+        val logger: Logger = LoggerFactory.getLogger(OmemoEncryption::class.java)
     }
 }

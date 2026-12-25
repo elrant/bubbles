@@ -11,7 +11,6 @@ import org.jxmpp.jid.BareJid
 import org.jxmpp.jid.impl.JidCreate
 import org.jxmpp.stringprep.XmppStringprepException
 import org.slf4j.LoggerFactory
-import javax.xml.namespace.QName
 
 /**
  * XEP-0369 `<mix xmlns="urn:xmpp:mix:core:1"/>` message extension carrying sender metadata for a MIX channel message.
@@ -50,9 +49,6 @@ data class MixMessageElement(val jid: BareJid? = null, val nick: String? = null)
 
         /** Child element name for the sender's nickname. */
         const val ELEMENT_NICK: String = "nick"
-
-        /** Qualified XML name of `<mix xmlns="urn:xmpp:mix:core:1"/>`. */
-        val QNAME: QName = QName(NAMESPACE, ELEMENT)
 
         /** Returns the [MixMessageElement] attached to [message], or `null` if absent. */
         fun from(message: Message): MixMessageElement? = message.getExtension(MixMessageElement::class.java)

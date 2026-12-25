@@ -10,7 +10,6 @@ import org.jxmpp.jid.BareJid
 import org.jxmpp.jid.impl.JidCreate
 import org.jxmpp.stringprep.XmppStringprepException
 import org.slf4j.LoggerFactory
-import javax.xml.namespace.QName
 
 /**
  * XEP-0369 `<join xmlns="urn:xmpp:mix:core:1"/>` element used both directly and inside XEP-0405 `<client-join/>`.
@@ -72,9 +71,6 @@ data class MixJoinElement(
 
         /** Child element carrying the participant nickname. */
         const val ELEMENT_NICK: String = "nick"
-
-        /** Qualified XML name of `<join xmlns="urn:xmpp:mix:core:1"/>`. */
-        val QNAME: QName = QName(NAMESPACE, ELEMENT)
     }
 }
 
@@ -150,9 +146,6 @@ object MixLeaveElement : ExtensionElement {
 
     /** XML namespace (`urn:xmpp:mix:core:1`). */
     const val NAMESPACE: String = MixNodes.CORE_NAMESPACE
-
-    /** Qualified XML name of `<leave xmlns="urn:xmpp:mix:core:1"/>`. */
-    val QNAME: QName = QName(NAMESPACE, ELEMENT)
 
     override fun getElementName(): String = ELEMENT
 

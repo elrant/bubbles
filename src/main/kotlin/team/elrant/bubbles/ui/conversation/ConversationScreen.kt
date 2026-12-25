@@ -56,13 +56,14 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.time.Duration.Companion.seconds
 
 private val TIME_24H = DateTimeFormatter.ofPattern("HH:mm")
 private val TIME_12H = DateTimeFormatter.ofPattern("h:mm a")
 private val DATE = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
 
 /** How often the clock shown for the contact is refreshed. */
-private const val CLOCK_TICK_MS = 15_000L
+private val CLOCK_TICK = 15.seconds
 
 private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
@@ -83,7 +84,7 @@ fun conversationScreen(bubbles: Bubbles, user: SignedInAccount, contact: Contact
     var draft by remember(contact.jid) { mutableStateOf("") }
     val now by produceState(Instant.now()) {
         while (true) {
-            delay(CLOCK_TICK_MS)
+            delay(CLOCK_TICK)
             value = Instant.now()
         }
     }

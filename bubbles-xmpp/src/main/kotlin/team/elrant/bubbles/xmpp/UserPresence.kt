@@ -7,6 +7,7 @@ import org.jivesoftware.smack.packet.Presence
 import org.jivesoftware.smack.packet.StandardExtensionElement
 import org.jivesoftware.smackx.time.EntityTimeManager
 import org.jxmpp.jid.BareJid
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import team.elrant.bubbles.model.Status
 import java.time.ZoneOffset
@@ -62,7 +63,7 @@ internal class UserPresence(private val connection: () -> XMPPConnection?, priva
     /** Keeps clock query diagnostics with presence handling. */
     private companion object {
         /** Records clock queries that contacts cannot answer. */
-        val logger = LoggerFactory.getLogger(UserPresence::class.java)
+        val logger: Logger = LoggerFactory.getLogger(UserPresence::class.java)
     }
 }
 

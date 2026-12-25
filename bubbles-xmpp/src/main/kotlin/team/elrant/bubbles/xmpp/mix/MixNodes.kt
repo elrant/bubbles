@@ -18,13 +18,4 @@ object MixNodes {
 
     /** Channel participants list node. */
     const val PARTICIPANTS: String = "urn:xmpp:mix:nodes:participants"
-
-    /** Channel metadata/information node. */
-    const val INFO: String = "urn:xmpp:mix:nodes:info"
-
-    /** Channel participant JID mapping node. */
-    const val JIDMAP: String = "urn:xmpp:mix:nodes:jidmap"
-
-    /** Channel presence node. */
-    const val PRESENCE: String = "urn:xmpp:mix:nodes:presence"
 }

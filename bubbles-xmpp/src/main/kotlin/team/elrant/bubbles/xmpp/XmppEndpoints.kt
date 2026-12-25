@@ -53,9 +53,9 @@ internal class XmppEndpoints(private val lookup: (String) -> Collection<SRV>, pr
      */
     private fun ordered(name: String, mode: TlsMode): List<XmppEndpoint> {
         val records = lookup(name).filter { it.target.toString().trimEnd('.').isNotEmpty() }
-        return records.map { it.priority }.distinct().sorted().flatMap { priority ->
+        return records.asSequence().map { it.priority }.distinct().sorted().flatMap { priority ->
             weightedOrder(records.filter { it.priority == priority })
-        }.map { XmppEndpoint(it.target.toString().trimEnd('.'), it.port, mode) }
+        }.map { XmppEndpoint(it.target.toString().trimEnd('.'), it.port, mode) }.toList()
     }
 
     /** [group] in a random order in which a record's chance of coming first is its share of the total weight. */
