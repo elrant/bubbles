@@ -7,6 +7,7 @@ import org.jivesoftware.smack.XMPPConnection
 import org.jivesoftware.smack.XMPPException
 import org.jivesoftware.smack.packet.StreamError
 import org.jivesoftware.smack.sasl.SASLErrorException
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -140,6 +141,6 @@ internal class Reconnect(private val delayMillis: (attempt: Int) -> Long, privat
     /** Keeps reconnect diagnostics together. */
     private companion object {
         /** Reports attempts and why they stop. */
-        val logger = LoggerFactory.getLogger(Reconnect::class.java)
+        val logger: Logger = LoggerFactory.getLogger(Reconnect::class.java)
     }
 }
